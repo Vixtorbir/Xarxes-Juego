@@ -5,8 +5,6 @@ using System.Net.Sockets;
 using System.Threading;
 using UnityEngine;
 
-// One UDP socket for the whole game. A thread receives the packets into a queue, and the main
-// thread reads them with TryReceive
 public class UdpChannel
 {
     const int MaxPacketSize = 64 * 1024;
@@ -17,7 +15,6 @@ public class UdpChannel
     readonly ConcurrentQueue<Packet> m_inbox = new ConcurrentQueue<Packet>();
     volatile bool m_open = true;
 
-    // Port 0 takes any free port, for the clients. Throws SocketException if the port is in use
     public UdpChannel(int port)
     {
         m_socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -73,7 +70,6 @@ public class UdpChannel
             try { received = m_socket.ReceiveFrom(buffer, ref from); }
             catch (SocketException e)
             {
-                // Windows reports here that an earlier packet reached a closed port. Not our problem
                 if (e.SocketErrorCode == SocketError.ConnectionReset) continue;
                 return;
             }

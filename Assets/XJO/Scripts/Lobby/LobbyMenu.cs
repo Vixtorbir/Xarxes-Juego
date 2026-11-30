@@ -6,8 +6,6 @@ public class LobbyMenu : MonoBehaviour
 {
     static bool s_commandLineUsed;
 
-    // -autostart opens the room as host, -autojoin joins the room at -ip. For quick tests.
-    // Only the first time, so going back to the menu does not join again
     void Start()
     {
         if (s_commandLineUsed) return;
