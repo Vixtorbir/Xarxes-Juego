@@ -7,14 +7,12 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// The host. The lobby and the chat go over TCP, one connection per player, so they always arrive
-// and a player that closes the game is noticed at once. The game goes over UDP, on the same port.
 public class LobbyServer : MonoBehaviour
 {
     public int port = 9050;
     public string hostName = "Host";
     public bool autoStart = false;
-    public int startWithPlayers = 0;    // above 0, Start is pressed when this many players joined
+    public int startWithPlayers = 0;
     public float timeout = 5f;
 
     public GameObject createPanel;
@@ -26,7 +24,7 @@ public class LobbyServer : MonoBehaviour
     public TMP_Text chatText;
 
     const int MaxChatLines = 14;
-    const int MaxPlayers = 8;           // one spawn point each, the host included
+    const int MaxPlayers = 8;
 
     TcpAcceptor m_acceptor;
     UdpChannel m_udp;
@@ -37,7 +35,6 @@ public class LobbyServer : MonoBehaviour
     bool m_running;
     bool m_inGame;
 
-    // Filled when the host presses Start. The id of each player is its index in gameNames (the host is 0)
     public List<string> gameNames = new List<string>();
     public NetworkGame game;
 
@@ -97,8 +94,6 @@ public class LobbyServer : MonoBehaviour
             else if (args[i] == "-startwith" && i + 1 < args.Length) int.TryParse(args[++i], out startWithPlayers);
         }
     }
-
-    // ---------------------------------------------------------------------------------- UI ---
 
     public void OnCreateButton()
     {
@@ -163,13 +158,11 @@ public class LobbyServer : MonoBehaviour
             gameNames.Add(client.name);
         }
 
-        // START:<yourId>:<token>:<name0>,<name1>,... TCP delivers it, so it is sent once
         string names = string.Join(",", gameNames);
         foreach (ClientProxy client in m_clients)
             client.link.Send(Messages.Text("START:" + client.playerId + ":" + client.token + ":" + names));
         Debug.Log("[SERVER] Game started with " + names);
 
-        // This object goes on to the game scene, so the game uses the same sockets as the lobby
         DontDestroyOnLoad(gameObject);
         SceneManager.LoadScene("S_Game");
     }
@@ -206,8 +199,6 @@ public class LobbyServer : MonoBehaviour
         if (m_chat.Count > MaxChatLines) m_chat.RemoveAt(0);
         chatText.text = string.Join("\n", m_chat);
     }
-
-    // --------------------------------------------------------------------------------- TCP ---
 
     void AcceptClients()
     {
@@ -297,7 +288,6 @@ public class LobbyServer : MonoBehaviour
         return false;
     }
 
-    // The players in the room: the connections that already sent their JOIN
     int CountPlayers()
     {
         int count = 0;
@@ -343,8 +333,6 @@ public class LobbyServer : MonoBehaviour
             if (client.name != null) client.link.Send(message);
     }
 
-    // --------------------------------------------------------------------------------- UDP ---
-
     void ReceiveUdp()
     {
         byte[] data;
@@ -370,7 +358,6 @@ public class LobbyServer : MonoBehaviour
             return;
         }
 
-        // Only the players that said Hello, and the address always comes from ReceiveFrom
         ClientProxy client;
         if (!m_clientsByAddress.TryGetValue(from, out client)) return;
         client.lastSeen = Time.time;
@@ -390,8 +377,6 @@ public class LobbyServer : MonoBehaviour
         }
     }
 
-    // The token proves it is the player that got that id over TCP. While our game scene is still
-    // loading we do not answer: the client repeats Hello, and the next one gets the Welcome
     void OnHello(int playerId, int token, EndPoint from)
     {
         if (!m_inGame || game == null) return;
@@ -425,7 +410,6 @@ public class LobbyServer : MonoBehaviour
         return null;
     }
 
-    // A client can only move its own player object, and a state older than the last one is dropped
     void OnTransformReceived(ClientProxy client, TransformDTO dto)
     {
         if (dto.objectId != client.objectId || dto.sequence <= client.lastStateSequence) return;
@@ -435,8 +419,6 @@ public class LobbyServer : MonoBehaviour
         if (game != null) game.OnTransformReceived(dto, statesSinceLast);
     }
 
-    // A client can only shoot with its own player, and each shot only once even if 3 copies
-    // arrive. The game decides if the shot is valid (cooldown, round over)
     void OnShootReceived(ClientProxy client, ShootDTO dto)
     {
         if (dto.playerId != client.playerId || dto.shotId <= client.lastShotId || game == null) return;
@@ -444,15 +426,12 @@ public class LobbyServer : MonoBehaviour
         game.OnShootRequest(dto);
     }
 
-    // The same packet goes to every client that has been welcomed
     public void SendReplication(byte[] packet)
     {
         foreach (ClientProxy client in m_clients)
             if (client.udpAddress != null) m_udp.Send(packet, client.udpAddress);
     }
 
-    // In the game every client pings every second over UDP. 5 seconds of silence and it is gone,
-    // even if its TCP connection is still open
     void CheckTimeouts()
     {
         if (!m_inGame) return;

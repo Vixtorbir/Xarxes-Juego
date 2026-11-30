@@ -4,8 +4,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 
-// One TCP connection, for the lobby and the chat. Each message goes with its length first.
-// A thread receives the messages into a queue, and the main thread reads them with TryReceive
 public class TcpLink
 {
     const int MaxMessageSize = 64 * 1024;
@@ -27,7 +25,6 @@ public class TcpLink
         thread.Start();
     }
 
-    // The other side closed the connection and every message it sent has been read
     public bool Closed
     {
         get { return !m_open && m_inbox.IsEmpty; }

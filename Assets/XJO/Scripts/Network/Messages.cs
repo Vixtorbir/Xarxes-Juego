@@ -1,8 +1,6 @@
 using System;
 using System.IO;
 
-// Every message starts with one MsgType byte, then its content (the README has the full list).
-// Text goes over TCP, everything else over UDP
 public static class Messages
 {
     public static byte[] Text(string text)
@@ -46,7 +44,6 @@ public static class Messages
         return stream.ToArray();
     }
 
-    // The client also tells the host its last ping, for the host's debug overlay
     public static byte[] Ping(float time, int lastPingMs)
     {
         MemoryStream stream = new MemoryStream();
@@ -71,7 +68,6 @@ public static class Messages
         return writer;
     }
 
-    // The type, and a reader placed at the start of the content
     public static MsgType Read(byte[] data, out BinaryReader content)
     {
         if (data == null || data.Length < 1) throw new InvalidDataException("empty message");
@@ -79,7 +75,6 @@ public static class Messages
         return (MsgType)data[0];
     }
 
-    // A lobby message "TYPE:content". False if it cannot be read
     public static bool TryReadCommand(byte[] data, out string type, out string content)
     {
         type = null;
@@ -102,7 +97,6 @@ public static class Messages
         }
     }
 
-    // The player list is separated by commas, so a name cannot have any
     public static string CleanName(string name, string fallback)
     {
         name = name.Replace(",", "").Trim();

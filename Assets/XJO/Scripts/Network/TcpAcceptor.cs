@@ -4,8 +4,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 
-// The host's TCP listening socket. A thread accepts the players and the main thread takes them
-// with TryAccept. The constructor throws SocketException if the port is already in use.
 public class TcpAcceptor
 {
     readonly Socket m_listener;

@@ -8,8 +8,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// A player. The lobby and the chat go over TCP, so if the host closes we know at once. When the
-// game starts we open a UDP socket, say Hello until the Welcome arrives, and play over UDP
 public class LobbyClient : MonoBehaviour
 {
     public string serverIp = "127.0.0.1";
@@ -50,7 +48,6 @@ public class LobbyClient : MonoBehaviour
     bool m_inGame;
     float m_lastReceived;
 
-    // Filled by the START message of the server
     public List<string> gameNames = new List<string>();
     public int localId;
     public NetworkGame game;
@@ -111,8 +108,6 @@ public class LobbyClient : MonoBehaviour
         }
     }
 
-    // ---------------------------------------------------------------------------------- UI ---
-
     public void OnJoinButton()
     {
         if (m_link != null || m_connecting) return;
@@ -141,7 +136,6 @@ public class LobbyClient : MonoBehaviour
         thread.Start();
     }
 
-    // Connect waits until the host answers, so it runs in its own thread
     void ConnectThread()
     {
         try { m_connectSocket.Connect(m_serverAddress, port); }
@@ -215,8 +209,6 @@ public class LobbyClient : MonoBehaviour
         chatText.text = string.Join("\n", m_chat);
     }
 
-    // --------------------------------------------------------------------------------- TCP ---
-
     void ReceiveTcp()
     {
         byte[] message;
@@ -271,7 +263,6 @@ public class LobbyClient : MonoBehaviour
         ShowJoinPanel("The host closed the room");
     }
 
-    // START:<myId>:<token>:<name0>,<name1>,...
     void StartGame(string content)
     {
         if (m_inGame) return;
@@ -298,12 +289,9 @@ public class LobbyClient : MonoBehaviour
         InvokeRepeating("SendPing", 1f, 1f);
         Debug.Log("[CLIENT] Game started, my player is " + localId);
 
-        // This object goes on to the game scene, so the game uses the same sockets as the lobby
         DontDestroyOnLoad(gameObject);
         SceneManager.LoadScene("S_Game");
     }
-
-    // --------------------------------------------------------------------------------- UDP ---
 
     void ReceiveUdp()
     {
@@ -335,14 +323,11 @@ public class LobbyClient : MonoBehaviour
                 PingMs = Mathf.RoundToInt((Time.realtimeSinceStartup - content.ReadSingle()) * 1000f);
                 break;
             case MsgType.Replication:
-                // Before the game scene is loaded there is nobody to read it. Creates are
-                // repeated for 1 s and every Update carries the type, so nothing is missed
                 if (game != null) game.OnReplicationPacket(content);
                 break;
         }
     }
 
-    // UDP can lose the Hello, so it is repeated until the Welcome arrives
     void SendHello()
     {
         if (m_welcomed)
@@ -363,8 +348,6 @@ public class LobbyClient : MonoBehaviour
         SendUdp(Messages.Transform(dto));
     }
 
-    // A shot happens once and is not state, so a lost one would be lost for good. It is sent
-    // 3 times, 50 ms apart, and the host keeps the first copy (redundancy, like the Creates)
     public void SendShoot(ShootDTO dto)
     {
         byte[] data = Messages.Shoot(dto);

@@ -5,16 +5,13 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
-// Each PC moves its own player and sends its state (position and rotation) to the others.
-// The other players just copy the last state that arrived for them.
-// Shots: everybody sees the bullets, but only the host decides who was hit and keeps the score.
 public class NetworkGame : MonoBehaviour
 {
     public float moveSpeed = 6f;
     public float jumpSpeed = 7f;
     public float gravity = 20f;
     public float arenaSize = 9f;
-    public float sendInterval = 0.05f;   // 20 messages a second, not every frame
+    public float sendInterval = 0.05f;
     public float smoothing = 15f;
 
     public float shootCooldown = 0.4f;
@@ -28,8 +25,8 @@ public class NetworkGame : MonoBehaviour
     public GameObject playerPrefab;
     public GameObject bulletPrefab;
     public GameObject nameLabelPrefab;
-    public Transform nameLabelParent;    // inside the Canvas, so the names are drawn under the panels
-    public Material[] playerMaterials;   // one color per player id
+    public Transform nameLabelParent;
+    public Material[] playerMaterials;
 
     public TMP_Text goalText;
     public TMP_Text scoreText;
@@ -37,13 +34,11 @@ public class NetworkGame : MonoBehaviour
     public GameObject winPanel;
     public TMP_Text winText;
 
-    const float GroundY = 1f;   // the capsule is 2 units tall and its pivot is in the middle
+    const float GroundY = 1f;
 
-    // The camera is set for 16:9 with 60 degrees. The Canvas scales the same way (1280x720, Expand)
     const float RefAspect = 16f / 9f;
     const float RefFov = 60f;
 
-    // First the 4 corners, then the middle of each side
     static readonly Vector2[] Spawns =
     {
         new Vector2(-7f, -7f), new Vector2(7f, 7f), new Vector2(7f, -7f), new Vector2(-7f, 7f),
@@ -173,7 +168,6 @@ public class NetworkGame : MonoBehaviour
         }
     }
 
-    // Each name goes on the screen just above the head of its player
     void LateUpdate()
     {
         foreach (int id in m_labels.Keys)
@@ -249,8 +243,6 @@ public class NetworkGame : MonoBehaviour
         }
     }
 
-    // We only get 20 positions a second, so we move towards the last one instead of teleporting.
-    // A big jump means the player went back to its spawn, then we teleport too
     void MoveRemotePlayers()
     {
         foreach (int id in m_targetPositions.Keys)
@@ -278,7 +270,6 @@ public class NetworkGame : MonoBehaviour
         else m_client.SendTransform(dto);
     }
 
-    // Called from the Update of the server or the client, so we are on the main thread
     public void OnTransformReceived(TransformDTO dto)
     {
         if (dto.objectId == m_localId || !m_players.ContainsKey(dto.objectId)) return;
@@ -287,8 +278,6 @@ public class NetworkGame : MonoBehaviour
         m_targetRotations[dto.objectId] = dto.rotationY;
     }
 
-    // Returns false if the shot is not valid. Only the host checks the cooldown,
-    // so a modified client cannot shoot faster than the others
     public bool OnShootReceived(ShootDTO dto)
     {
         if (!m_players.ContainsKey(dto.playerId) || m_score.winnerId >= 0) return false;
@@ -319,7 +308,6 @@ public class NetworkGame : MonoBehaviour
         m_bullets.Add(b);
     }
 
-    // Every PC moves the bullets so they can be seen, but only the host counts the hits
     void MoveBullets()
     {
         for (int i = m_bullets.Count - 1; i >= 0; i--)
@@ -376,7 +364,6 @@ public class NetworkGame : MonoBehaviour
         SendScore();
     }
 
-    // Host only. After a win, wait restartDelay seconds and start a new round with everything at 0
     void UpdateHostScore()
     {
         if (m_score.winnerId >= 0 && Time.time >= m_restartTime)
@@ -403,8 +390,6 @@ public class NetworkGame : MonoBehaviour
         m_server.SendScore(m_score);
     }
 
-    // A new round or more deaths than before: our player goes back to its spawn.
-    // It works even if some Score messages were lost, because each one has the whole score
     public void OnScoreReceived(ScoreDTO score)
     {
         if (score.round != m_round)
@@ -443,8 +428,6 @@ public class NetworkGame : MonoBehaviour
         m_targetRotations.Remove(id);
     }
 
-    // If the window is narrower than 16:9 we open the vertical angle, so the sides of the arena
-    // are never cut. If it is wider we keep 60 degrees and just see a bit more on the sides
     void FitCamera()
     {
         Camera cam = Camera.main;

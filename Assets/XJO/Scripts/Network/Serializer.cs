@@ -1,7 +1,5 @@
 using System.IO;
 
-// Read must read exactly what Write wrote, in the same order and with the same types,
-// because the bytes do not say what they are
 public static class Serializer
 {
     public static void Write(BinaryWriter writer, TransformDTO dto)
