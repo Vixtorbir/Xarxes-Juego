@@ -71,7 +71,24 @@ public partial class NetworkGame
         NetPlayer player = go.GetComponent<NetPlayer>();
         if (dto.respawns != player.respawns) return;
 
-        player.SetNetworkState(new Vector3(dto.x, dto.y, dto.z), dto.rotationY);
+        Vector3 position = LimitMove(player.networkPosition, new Vector3(dto.x, dto.y, dto.z), statesSinceLast);
+        player.SetNetworkState(position, dto.rotationY);
+    }
+
+    Vector3 LimitMove(Vector3 from, Vector3 to, int statesSinceLast)
+    {
+        float maxJumpHeight = jumpSpeed * jumpSpeed / (2f * gravity);
+        to.x = Mathf.Clamp(to.x, -arenaSize, arenaSize);
+        to.z = Mathf.Clamp(to.z, -arenaSize, arenaSize);
+        to.y = Mathf.Clamp(to.y, GroundY, GroundY + maxJumpHeight + 0.2f);
+
+        float maxStep = 2f * moveSpeed * sendInterval * Mathf.Max(1, statesSinceLast) + 0.5f;
+        Vector3 step = new Vector3(to.x - from.x, 0f, to.z - from.z);
+        if (step.magnitude <= maxStep) return to;
+
+        Vector3 limited = from + step.normalized * maxStep;
+        limited.y = to.y;
+        return limited;
     }
 
     public bool OnShootRequest(ShootDTO dto)
