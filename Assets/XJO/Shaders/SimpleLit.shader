@@ -1,6 +1,6 @@
 // A plain color with a fixed light from above. It has no LightMode tag and does not use the
 // pipeline's lights, so it looks the same in the Built-in Render Pipeline and in URP
-Shader "Deliverable3/SimpleLit"
+Shader "XJO/SimpleLit"
 {
     Properties
     {
