@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 661532068318226686}
   - component: {fileID: 842568724565742196}
   - component: {fileID: 1013835746130256857}
+  - component: {fileID: 361608581923914970}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -115,6 +116,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &361608581923914970
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3683319405877980647}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb8ea6e3bfdb71945b8acb40818f5cfa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NetPlayer
+  id: 0
+  type: 0
+  playerId: 0
+  health: 0
+  respawns: 0
+  isLocal: 0
+  networkPosition: {x: 0, y: 0, z: 0}
+  networkRotation: 0
+  flashMaterial: {fileID: 2100000, guid: 465ff30bf26c1e343a5d4e84d5fa6d5d, type: 2}
 --- !u!1 &6061934922860307123
 GameObject:
   m_ObjectHideFlags: 0

@@ -154,6 +154,9 @@ public partial class NetworkGame
 
         target.health = maxHealth;
         target.SendToSpawn(SpawnPosition(target.playerId), SpawnRotation(target.playerId));
+        m_state.kills++;
+        m_state.lastKillerId = shooterId;
+        m_state.lastVictimId = target.playerId;
 
         if (shooterId >= 0 && shooterId < m_state.points.Count) m_state.points[shooterId]++;
         Debug.Log("[GAME] " + m_names[shooterId] + " got " + m_names[target.playerId] + ", " + m_state.PointsOf(shooterId) + " points");
