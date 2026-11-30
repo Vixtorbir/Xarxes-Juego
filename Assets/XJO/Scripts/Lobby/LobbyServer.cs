@@ -26,6 +26,7 @@ public class LobbyServer : MonoBehaviour
     public TMP_Text chatText;
 
     const int MaxChatLines = 14;
+    const int MaxPlayers = 8;           // one spawn point each, the host included
 
     TcpAcceptor m_acceptor;
     UdpChannel m_udp;
@@ -271,6 +272,8 @@ public class LobbyServer : MonoBehaviour
         string name = Messages.CleanName(requestedName, "Player");
         string refusal = null;
         if (m_inGame) refusal = "The game has already started";
+        else if (NameTaken(name)) refusal = "The name " + name + " is already taken";
+        else if (1 + CountPlayers() >= MaxPlayers) refusal = "The room is full (" + MaxPlayers + " players)";
 
         if (refusal != null)
         {
@@ -284,6 +287,14 @@ public class LobbyServer : MonoBehaviour
         SendPlayerList();
 
         if (startWithPlayers > 0 && CountPlayers() >= startWithPlayers) OnStartButton();
+    }
+
+    bool NameTaken(string name)
+    {
+        if (string.Equals(name, hostName, StringComparison.OrdinalIgnoreCase)) return true;
+        foreach (ClientProxy client in m_clients)
+            if (string.Equals(client.name, name, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 
     // The players in the room: the connections that already sent their JOIN
