@@ -1,8 +1,11 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public partial class NetworkGame
 {
     ReplicationManagerServer m_replicationServer;
+    readonly Dictionary<int, float> m_lastShot = new Dictionary<int, float>();
+    float m_restartTime;
 
     void CreateWorld()
     {
@@ -69,5 +72,96 @@ public partial class NetworkGame
         if (dto.respawns != player.respawns) return;
 
         player.SetNetworkState(new Vector3(dto.x, dto.y, dto.z), dto.rotationY);
+    }
+
+    public bool OnShootRequest(ShootDTO dto)
+    {
+        if (!m_players.ContainsKey(dto.playerId) || m_state.winnerId >= 0) return false;
+        if (m_lastShot.ContainsKey(dto.playerId) && Time.time - m_lastShot[dto.playerId] < shootCooldown * 0.8f) return false;
+        m_lastShot[dto.playerId] = Time.time;
+
+        Vector3 direction = new Vector3(dto.dirX, 0f, dto.dirZ).normalized;
+        if (direction == Vector3.zero) return false;
+
+        NetBullet bullet = (NetBullet)Spawn(NetObjectType.Bullet);
+        bullet.ownerId = dto.playerId;
+        bullet.direction = direction;
+        bullet.timeLeft = bulletLifetime;
+        bullet.transform.position = new Vector3(dto.x, dto.y + 0.3f, dto.z) + direction * 0.6f;
+        OnNetObjectCreated(bullet);
+        return true;
+    }
+
+    void UpdateBullets()
+    {
+        for (int i = m_bullets.Count - 1; i >= 0; i--)
+        {
+            NetBullet bullet = m_bullets[i];
+            bullet.timeLeft -= Time.deltaTime;
+
+            NetPlayer target = HitPlayer(bullet);
+            if (target != null) OnHit(bullet.ownerId, target);
+
+            Vector3 p = bullet.transform.position;
+            bool outside = Mathf.Abs(p.x) > arenaSize + 1f || Mathf.Abs(p.z) > arenaSize + 1f;
+            if (target != null || outside || bullet.timeLeft <= 0f) Despawn(bullet);
+        }
+    }
+
+    NetPlayer HitPlayer(NetBullet bullet)
+    {
+        foreach (NetPlayer player in m_players.Values)
+        {
+            if (player.playerId == bullet.ownerId) continue;
+
+            Vector3 offset = bullet.transform.position - PlayerPosition(player);
+            if (Mathf.Abs(offset.y) > 1.2f) continue;
+            offset.y = 0f;
+            if (offset.magnitude < hitRadius) return player;
+        }
+        return null;
+    }
+
+    Vector3 PlayerPosition(NetPlayer player)
+    {
+        if (player.isLocal) return player.transform.position;
+        return player.networkPosition;
+    }
+
+    void OnHit(int shooterId, NetPlayer target)
+    {
+        if (m_state.winnerId >= 0) return;
+
+        target.health--;
+        if (target.health > 0) return;
+
+        target.health = maxHealth;
+        target.SendToSpawn(SpawnPosition(target.playerId), SpawnRotation(target.playerId));
+
+        if (shooterId >= 0 && shooterId < m_state.points.Count) m_state.points[shooterId]++;
+        Debug.Log("[GAME] " + m_names[shooterId] + " got " + m_names[target.playerId] + ", " + m_state.PointsOf(shooterId) + " points");
+
+        if (m_state.PointsOf(shooterId) >= pointsToWin)
+        {
+            m_state.winnerId = shooterId;
+            m_restartTime = Time.time + restartDelay;
+            Debug.Log("[GAME] " + m_names[shooterId] + " wins");
+        }
+    }
+
+    void UpdateRounds()
+    {
+        if (m_state.winnerId < 0 || Time.time < m_restartTime) return;
+
+        m_state.round++;
+        m_state.winnerId = -1;
+        for (int i = 0; i < m_state.points.Count; i++) m_state.points[i] = 0;
+        foreach (NetPlayer player in m_players.Values)
+        {
+            player.health = maxHealth;
+            player.SendToSpawn(SpawnPosition(player.playerId), SpawnRotation(player.playerId));
+        }
+        foreach (NetBullet bullet in m_bullets.ToArray()) Despawn(bullet);
+        Debug.Log("[GAME] New round " + m_state.round);
     }
 }

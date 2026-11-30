@@ -11,4 +11,5 @@ public class ClientProxy
     public float lastSeen;
     public int pingMs;
     public int lastStateSequence;
+    public int lastShotId;
 }

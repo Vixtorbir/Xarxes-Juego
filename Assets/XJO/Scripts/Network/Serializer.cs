@@ -29,6 +29,7 @@ public static class Serializer
     public static void Write(BinaryWriter writer, ShootDTO dto)
     {
         writer.Write(dto.playerId);
+        writer.Write(dto.shotId);
         writer.Write(dto.x);
         writer.Write(dto.y);
         writer.Write(dto.z);
@@ -40,6 +41,7 @@ public static class Serializer
     {
         ShootDTO dto = new ShootDTO();
         dto.playerId = reader.ReadInt32();
+        dto.shotId = reader.ReadInt32();
         dto.x = reader.ReadSingle();
         dto.y = reader.ReadSingle();
         dto.z = reader.ReadSingle();
