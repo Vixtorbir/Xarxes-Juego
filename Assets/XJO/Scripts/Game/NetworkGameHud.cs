@@ -1,0 +1,103 @@
+using TMPro;
+using UnityEngine;
+
+public partial class NetworkGame
+{
+    const float HealthBarGap = 6f;
+
+    const float RefAspect = 16f / 9f;
+    const float RefFov = 60f;
+
+    int m_shownKills;
+    float m_killMessageUntil;
+
+    void ShowPlayerLabel(int id, bool show)
+    {
+        nameLabels[id].gameObject.SetActive(show);
+        healthBars[id].gameObject.SetActive(show);
+    }
+
+    void LateUpdate()
+    {
+        foreach (int id in m_players.Keys)
+        {
+            NetPlayer player = m_players[id];
+            Transform label = nameLabels[id];
+            HealthBar bar = healthBars[id];
+            TMP_Text labelText = label.GetComponentInChildren<TMP_Text>();
+
+            Vector3 screen = Camera.main.WorldToScreenPoint(player.transform.position + Vector3.up * 1.4f);
+            label.gameObject.SetActive(screen.z > 0f);
+            label.position = new Vector3(screen.x, screen.y, 0f);
+            bar.gameObject.SetActive(screen.z > 0f);
+            float labelHeight = ((RectTransform)label).rect.height;
+            bar.transform.position = label.position + Vector3.up * (labelHeight + HealthBarGap) * label.lossyScale.y;
+
+            labelText.text = m_names[id];
+            if (player.isLocal) labelText.text += " (you)";
+            bar.Show(player.health, maxHealth);
+        }
+        ShowObjectsInOverlay();
+    }
+
+    void ShowObjectsInOverlay()
+    {
+        NetDebugOverlay.NetworkedObjects = m_linking.Count;
+        foreach (NetPlayer player in m_players.Values)
+        {
+            Vector3 p = player.transform.position;
+            NetDebugOverlay.Label(player.gameObject, "id " + player.id);
+            NetDebugOverlay.SetLine("Object " + player.id, "player " + player.playerId + " " + m_names[player.playerId] +
+                ", HP " + player.health + " (" + p.x.ToString("0.0") + ", " + p.z.ToString("0.0") + ")");
+        }
+        foreach (NetBullet bullet in m_bullets) NetDebugOverlay.Label(bullet.gameObject, bullet.id.ToString());
+        foreach (NetPickup pickup in m_pickups) NetDebugOverlay.Label(pickup.gameObject, pickup.id.ToString());
+    }
+
+    void FitCamera()
+    {
+        Camera cam = Camera.main;
+        float aspect = (float)Screen.width / Screen.height;
+
+        if (aspect >= RefAspect)
+        {
+            cam.fieldOfView = RefFov;
+            return;
+        }
+
+        float halfWidth = Mathf.Tan(RefFov * 0.5f * Mathf.Deg2Rad) * RefAspect;
+        cam.fieldOfView = 2f * Mathf.Atan(halfWidth / aspect) * Mathf.Rad2Deg;
+    }
+
+    void UpdateHud()
+    {
+        if (m_state == null)
+        {
+            scoreText.text = "Waiting for the host...";
+            winPanel.SetActive(false);
+            return;
+        }
+
+        if (m_state.kills != m_shownKills)
+        {
+            m_shownKills = m_state.kills;
+            m_killMessageUntil = Time.time + killMessageTime;
+        }
+        bool showKill = Time.time < m_killMessageUntil && IsPlayer(m_state.lastKillerId) && IsPlayer(m_state.lastVictimId);
+        if (showKill) goalText.text = m_names[m_state.lastKillerId] + " got " + m_names[m_state.lastVictimId];
+        else goalText.text = "First to " + pointsToWin + " points wins";
+
+        string score = "Round " + (m_state.round + 1) + "      ";
+        foreach (int id in m_players.Keys) score += m_names[id] + ": " + m_state.PointsOf(id) + "    ";
+        scoreText.text = score;
+
+        bool won = IsPlayer(m_state.winnerId);
+        winPanel.SetActive(won);
+        if (won) winText.text = m_names[m_state.winnerId] + " wins!";
+    }
+
+    bool IsPlayer(int playerId)
+    {
+        return playerId >= 0 && playerId < m_names.Count;
+    }
+}

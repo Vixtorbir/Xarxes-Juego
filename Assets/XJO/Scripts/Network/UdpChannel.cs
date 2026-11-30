@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
-using UnityEngine;
 
 public class UdpChannel
 {
@@ -15,6 +14,8 @@ public class UdpChannel
     readonly ConcurrentQueue<Packet> m_inbox = new ConcurrentQueue<Packet>();
     volatile bool m_open = true;
 
+    public NetSim sim;
+
     public UdpChannel(int port)
     {
         m_socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -24,6 +25,7 @@ public class UdpChannel
             m_socket.Close();
             throw;
         }
+        sim = new NetSim(m_socket);
 
         Thread thread = new Thread(ReceiveLoop);
         thread.IsBackground = true;
@@ -32,11 +34,12 @@ public class UdpChannel
 
     public void Send(byte[] data, EndPoint to)
     {
-        if (!m_open || to == null) return;
+        if (m_open && to != null) sim.Send(data, to);
+    }
 
-        try { m_socket.SendTo(data, to); }
-        catch (SocketException e) { Debug.LogWarning("[UDP] Send to " + to + " failed: " + e.SocketErrorCode); }
-        catch (ObjectDisposedException) { }
+    public void Update()
+    {
+        if (m_open) sim.Update();
     }
 
     public bool TryReceive(out byte[] data, out EndPoint from)
@@ -51,6 +54,7 @@ public class UdpChannel
 
         data = packet.data;
         from = packet.from;
+        NetDebugOverlay.CountReceived(data.Length);
         return true;
     }
 

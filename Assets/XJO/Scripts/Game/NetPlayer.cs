@@ -3,6 +3,8 @@ using UnityEngine;
 
 public class NetPlayer : NetObject
 {
+    const float FlashTime = 0.15f;
+
     public int playerId;
     public int health;
     public int respawns;
@@ -11,6 +13,12 @@ public class NetPlayer : NetObject
 
     public Vector3 networkPosition;
     public float networkRotation;
+
+    public Material flashMaterial;
+
+    Material m_normalMaterial;
+    int m_shownHealth = -1;
+    float m_flashUntil;
 
     public override void Write(BinaryWriter writer)
     {
@@ -38,6 +46,26 @@ public class NetPlayer : NetObject
         networkRotation = reader.ReadSingle();
         health = reader.ReadInt32();
         respawns = reader.ReadInt32();
+    }
+
+    void Update()
+    {
+        if (m_shownHealth >= 0 && health < m_shownHealth) Flash();
+        m_shownHealth = health;
+
+        if (m_flashUntil > 0f && Time.time >= m_flashUntil)
+        {
+            GetComponent<Renderer>().sharedMaterial = m_normalMaterial;
+            m_flashUntil = 0f;
+        }
+    }
+
+    void Flash()
+    {
+        Renderer playerRenderer = GetComponent<Renderer>();
+        if (m_flashUntil == 0f) m_normalMaterial = playerRenderer.sharedMaterial;
+        playerRenderer.sharedMaterial = flashMaterial;
+        m_flashUntil = Time.time + FlashTime;
     }
 
     public void SetNetworkState(Vector3 position, float rotation)
