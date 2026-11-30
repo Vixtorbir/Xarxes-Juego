@@ -5,6 +5,8 @@ public static class Serializer
     public static void Write(BinaryWriter writer, TransformDTO dto)
     {
         writer.Write(dto.objectId);
+        writer.Write(dto.sequence);
+        writer.Write(dto.respawns);
         writer.Write(dto.x);
         writer.Write(dto.y);
         writer.Write(dto.z);
@@ -15,6 +17,8 @@ public static class Serializer
     {
         TransformDTO dto = new TransformDTO();
         dto.objectId = reader.ReadInt32();
+        dto.sequence = reader.ReadInt32();
+        dto.respawns = reader.ReadInt32();
         dto.x = reader.ReadSingle();
         dto.y = reader.ReadSingle();
         dto.z = reader.ReadSingle();
@@ -25,6 +29,7 @@ public static class Serializer
     public static void Write(BinaryWriter writer, ShootDTO dto)
     {
         writer.Write(dto.playerId);
+        writer.Write(dto.shotId);
         writer.Write(dto.x);
         writer.Write(dto.y);
         writer.Write(dto.z);
@@ -36,6 +41,7 @@ public static class Serializer
     {
         ShootDTO dto = new ShootDTO();
         dto.playerId = reader.ReadInt32();
+        dto.shotId = reader.ReadInt32();
         dto.x = reader.ReadSingle();
         dto.y = reader.ReadSingle();
         dto.z = reader.ReadSingle();
