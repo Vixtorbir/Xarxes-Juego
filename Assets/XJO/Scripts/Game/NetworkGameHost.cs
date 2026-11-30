@@ -6,6 +6,7 @@ public partial class NetworkGame
     ReplicationManagerServer m_replicationServer;
     readonly Dictionary<int, float> m_lastShot = new Dictionary<int, float>();
     float m_restartTime;
+    float m_nextPickup;
 
     void CreateWorld()
     {
@@ -169,6 +170,66 @@ public partial class NetworkGame
         }
     }
 
+    void UpdatePickups()
+    {
+        if (m_nextPickup == 0f) m_nextPickup = Time.time + pickupInterval;
+        if (Time.time >= m_nextPickup && m_state.winnerId < 0)
+        {
+            m_nextPickup = Time.time + pickupInterval;
+            Vector3 position;
+            if (m_pickups.Count < maxPickups && TryFindPickupPosition(out position))
+            {
+                NetPickup pickup = (NetPickup)Spawn(NetObjectType.Pickup);
+                pickup.position = position;
+                OnNetObjectCreated(pickup);
+            }
+        }
+
+        foreach (NetPickup pickup in m_pickups.ToArray())
+        {
+            foreach (NetPlayer player in m_players.Values)
+            {
+                Vector3 offset = PlayerPosition(player) - pickup.position;
+                offset.y = 0f;
+                if (player.health >= maxHealth || offset.magnitude > pickupRadius) continue;
+
+                player.health++;
+                Despawn(pickup);
+                break;
+            }
+        }
+    }
+
+    bool TryFindPickupPosition(out Vector3 position)
+    {
+        List<Vector3> free = new List<Vector3>();
+        foreach (Transform point in pickupPoints)
+            if (IsFarFromEverything(point.position)) free.Add(point.position);
+
+        position = Vector3.zero;
+        if (free.Count == 0) return false;
+        position = free[Random.Range(0, free.Count)];
+        return true;
+    }
+
+    bool IsFarFromEverything(Vector3 position)
+    {
+        position.y = 0f;
+        foreach (NetPlayer player in m_players.Values)
+        {
+            Vector3 p = player.transform.position;
+            p.y = 0f;
+            if (Vector3.Distance(p, position) < 3f) return false;
+        }
+        foreach (NetPickup pickup in m_pickups)
+        {
+            Vector3 p = pickup.position;
+            p.y = 0f;
+            if (Vector3.Distance(p, position) < 2f) return false;
+        }
+        return true;
+    }
+
     void UpdateRounds()
     {
         if (m_state.winnerId < 0 || Time.time < m_restartTime) return;
@@ -182,6 +243,8 @@ public partial class NetworkGame
             player.SendToSpawn(SpawnPosition(player.playerId), SpawnRotation(player.playerId));
         }
         foreach (NetBullet bullet in m_bullets.ToArray()) Despawn(bullet);
+        foreach (NetPickup pickup in m_pickups.ToArray()) Despawn(pickup);
+        m_nextPickup = Time.time + pickupInterval;
         Debug.Log("[GAME] New round " + m_state.round);
     }
 }

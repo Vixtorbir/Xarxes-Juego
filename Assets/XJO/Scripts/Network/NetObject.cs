@@ -6,6 +6,7 @@ public enum NetObjectType : byte
     Player = 0,
     Bullet = 1,
     GameState = 2,
+    Pickup = 3,
 }
 
 public class NetObject : MonoBehaviour
