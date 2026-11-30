@@ -5,6 +5,8 @@ public static class Serializer
     public static void Write(BinaryWriter writer, TransformDTO dto)
     {
         writer.Write(dto.objectId);
+        writer.Write(dto.sequence);
+        writer.Write(dto.respawns);
         writer.Write(dto.x);
         writer.Write(dto.y);
         writer.Write(dto.z);
@@ -15,6 +17,8 @@ public static class Serializer
     {
         TransformDTO dto = new TransformDTO();
         dto.objectId = reader.ReadInt32();
+        dto.sequence = reader.ReadInt32();
+        dto.respawns = reader.ReadInt32();
         dto.x = reader.ReadSingle();
         dto.y = reader.ReadSingle();
         dto.z = reader.ReadSingle();

@@ -10,4 +10,5 @@ public class ClientProxy
     public EndPoint udpAddress;
     public float lastSeen;
     public int pingMs;
+    public int lastStateSequence;
 }

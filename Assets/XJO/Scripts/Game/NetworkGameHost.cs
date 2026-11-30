@@ -66,6 +66,8 @@ public partial class NetworkGame
         GameObject go = m_linking.Find(dto.objectId);
         if (go == null) return;
         NetPlayer player = go.GetComponent<NetPlayer>();
+        if (dto.respawns != player.respawns) return;
+
         player.SetNetworkState(new Vector3(dto.x, dto.y, dto.z), dto.rotationY);
     }
 }
