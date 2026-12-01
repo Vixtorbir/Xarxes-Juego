@@ -8,7 +8,7 @@ Multiplayer arena game made for Xarxes per a Jocs Online. It starts from our Del
 
 ## How to run it
 
-1. Run `ProjectDeliverable_WorldStateReplication.exe` from the Windows build folder of the delivery. Unity is not needed.
+1. Download `ProjectDeliverable_WorldStateReplication_Windows.zip` from the GitHub Release, unzip it and run `ProjectDeliverable_WorldStateReplication.exe`. Unity is not needed.
 2. **Host:** in the menu, press **Create game**, write a name and press **Create**. Look up your IP with `ipconfig` and tell it to the other players.
 3. **Other players:** press **Join game**, write a name and the host's IP, and press **Join**.
 4. When at least one player is in the room, the host presses **Start** and everybody goes to the game.
@@ -30,7 +30,7 @@ The lobby and the chat go over TCP and the game over UDP, in the same flow. Ther
 
 ## Opening it in Unity
 
-Open the repository folder with Unity 6000.3.16f1, or import `ProjectDeliverable_WorldStateReplication.unitypackage` into another project:
+Open the repository folder with Unity 6000.3.16f1, or import `ProjectDeliverable_WorldStateReplication.unitypackage` (also in the GitHub Release) into another project:
 
 1. Create a new project in Unity Hub with the **Universal 3D** template. A **Built-in Render Pipeline** project works too.
 2. Check that the project has the **uGUI** (`com.unity.ugui`) and **Input System** (`com.unity.inputsystem`) packages. The Unity Hub templates already include both. In a completely empty project, add them from the Package Manager, and press **Yes** when Unity asks to enable the new Input System.
