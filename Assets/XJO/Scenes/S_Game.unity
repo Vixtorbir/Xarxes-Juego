@@ -3850,6 +3850,8 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 85248bfb86e1cc941b83fea71df66acc, type: 2}
   - {fileID: 2100000, guid: 11b9f1452ff5e0145add8d657566e431, type: 2}
   - {fileID: 2100000, guid: af9f5b5e2e62f9947a186534fc025c96, type: 2}
+  - {fileID: 2100000, guid: 335676e2eb604a6ab483eb4336beeed8, type: 2}
+  - {fileID: 2100000, guid: fa64f10d1a904ad4bd4c006d5ac1d5f6, type: 2}
   spawnPoints:
   - {fileID: 572487993}
   - {fileID: 595207726}
