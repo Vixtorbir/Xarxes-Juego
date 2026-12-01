@@ -158,13 +158,17 @@ With the Deliverable 3 version, 100 ms latency and 50 ms jitter made 21 % of the
 
 ## Known bugs
 
-- **Your own bullets appear late.** A shot is a request to the host, so your bullet appears after a round trip (with 200 ms each way, 400 ms later). There is no client prediction yet.
-- **Hits are decided with the host's view.** On the host, each client's player is where its last state said, one trip late. With latency, a shot that looks like a hit on a client's screen can miss, and the other way round. There is no lag compensation yet.
 - **A shot is lost if its 3 copies are.** Then nobody sees that bullet, not even the shooter, and it does not count. With 10 % loss that is 1 shot in 1000.
 - **The movement check is simple.** A modified client cannot teleport, fly or leave the arena, but it could still move up to twice the normal speed.
+
+## Limitations
+
+Not bugs, but things the game does not do yet. The first two are the work of the next deliverable (latency and jitter).
+
+- **Your own bullets appear late.** A shot is a request to the host, so your bullet appears after a round trip (with 200 ms each way, 400 ms later). There is no client prediction yet.
+- **Hits are decided with the host's view.** On the host, each client's player is where its last state said, one trip late. With latency, a shot that looks like a hit on a client's screen can miss, and the other way round. There is no lag compensation yet.
 - **The full world every tick.** Every object is sent 20 times a second, even if it did not change. It is fine for this game, but it grows with the number of objects.
 - **No joining a game that has started.** The lobby refuses it, even though the replication would send the new player the whole world.
-- **With 7 or 8 players two of them share a color.** There are 6 colors and 8 spawn points.
 
 ## What changed since Deliverable 3
 
@@ -178,7 +182,7 @@ With the Deliverable 3 version, 100 ms latency and 50 ms jitter made 21 % of the
 - **Players jumped back with jitter.** Fixed with sequence numbers.
 - **Hits used the smoothed position** the host draws, which is behind the real one. Now they use the last state each client sent.
 - **Movement was not checked by the host.** Now a client cannot leave the arena, move faster than twice the normal speed or fly.
-- **No player limit.** The room now takes at most 8 players and refuses the next one.
+- **No player limit, and colors repeated after 6 players.** The room now takes at most 8 players and refuses the next one, and there are 8 colors, one per player.
 - New files: `TcpLink`, `TcpAcceptor`, `UdpChannel`, `ClientProxy`, `LinkingContext`, `NetObject`, `ReplicationManagerServer`, `ReplicationManagerClient`, `NetSim`, `NetDebugOverlay`, `NetPlayer`, `NetBullet`, `NetGameState`, `NetPickup` and `HealthBar`, plus the `Pickup`, `GameState` and `HealthBar` prefabs. `NetworkGame` is split in `NetworkGame`, `NetworkGameHost` and `NetworkGameHud`.
 - Spawn points, pickup points, name labels and health bars are objects of the `S_Game` scene, not built in code.
 - The project moved to `Assets/XJO`, with the scripts split in `Network`, `Lobby` and `Game`.
