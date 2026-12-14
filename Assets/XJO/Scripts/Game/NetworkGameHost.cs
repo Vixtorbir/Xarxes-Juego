@@ -150,6 +150,7 @@ public partial class NetworkGame
         bullet.rewind = Mathf.Clamp(m_tick - dto.tick, 0f, Interpolation.MaxStates);
         bullet.transform.position = new Vector3(dto.x, dto.y + 0.3f, dto.z) + direction * 0.6f;
         OnNetObjectCreated(bullet);
+        CountShot(dto.playerId, false);
         return true;
     }
 
@@ -161,7 +162,11 @@ public partial class NetworkGame
             bullet.timeLeft -= Time.deltaTime;
 
             NetPlayer target = HitPlayer(bullet);
-            if (target != null) OnHit(bullet.ownerId, target);
+            if (target != null)
+            {
+                CountShot(bullet.ownerId, true);
+                OnHit(bullet.ownerId, target);
+            }
 
             Vector3 p = bullet.transform.position;
             bool outside = Mathf.Abs(p.x) > Movement.ArenaSize + 1f || Mathf.Abs(p.z) > Movement.ArenaSize + 1f;

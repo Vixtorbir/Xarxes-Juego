@@ -96,6 +96,7 @@ public partial class NetworkGame : MonoBehaviour
         leaveButtonText.text = m_server != null ? "End game" : "Leave";
         UpdateHud();
         SetUpDebugOverlay();
+        ReadTestOptions();
     }
 
     void SetUpDebugOverlay()
@@ -228,6 +229,7 @@ public partial class NetworkGame : MonoBehaviour
             UpdateRounds();
         }
         UpdateHud();
+        UpdateTest(me);
 
         m_sendTimer += Time.deltaTime;
         if (m_sendTimer >= Movement.Tick)
@@ -280,7 +282,8 @@ public partial class NetworkGame : MonoBehaviour
     {
         Vector3 direction = Vector3.zero;
         Keyboard keyboard = Keyboard.current;
-        if (keyboard != null && !m_chatOpen && m_state != null && m_state.winnerId < 0)     // nobody moves while the round is over
+        if (m_bot && m_state != null && m_state.winnerId < 0) direction = BotDirection();
+        else if (keyboard != null && !m_chatOpen && m_state != null && m_state.winnerId < 0)     // nobody moves while the round is over
         {
             if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.z += 1f;
             if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) direction.z -= 1f;
@@ -288,6 +291,7 @@ public partial class NetworkGame : MonoBehaviour
             if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) direction.x -= 1f;
         }
 
+        if (m_bot) OnBotInput(direction);
         if (direction != Vector3.zero)
         {
             direction.Normalize();
@@ -307,12 +311,13 @@ public partial class NetworkGame : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         Mouse mouse = Mouse.current;
         bool overButton = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        bool pressed = (keyboard != null && keyboard.fKey.wasPressedThisFrame) || (mouse != null && mouse.leftButton.wasPressedThisFrame && !overButton);
+        Vector3 direction = Quaternion.Euler(0f, m_rotationY, 0f) * Vector3.forward;
+        bool pressed = m_bot ? BotWantsToShoot(me, ref direction) :
+            (keyboard != null && keyboard.fKey.wasPressedThisFrame) || (mouse != null && mouse.leftButton.wasPressedThisFrame && !overButton);
         if (!pressed || m_chatOpen || Time.time < m_nextShot) return;
         m_nextShot = Time.time + shootCooldown;
 
         Vector3 position = me.transform.position;
-        Vector3 direction = Quaternion.Euler(0f, m_rotationY, 0f) * Vector3.forward;
         ShootDTO dto = new ShootDTO();
         dto.playerId = m_localId;
         dto.time = Time.time;

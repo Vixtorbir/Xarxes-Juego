@@ -32,6 +32,7 @@ public class LobbyClient : MonoBehaviour
     TcpLink m_link;
     UdpChannel m_udp;
     DeliveryNotificationManager m_delivery;
+    public DeliveryNotificationManager Delivery { get { return m_delivery; } }
     ReliableChannel m_eventsOut;
     ReliableChannel m_eventsIn;
     ReliableChannel m_inputsOut;
