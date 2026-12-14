@@ -3,8 +3,8 @@ using UnityEngine;
 
 public partial class NetworkGame
 {
-    ReplicationManagerServer m_replicationServer;
     readonly Dictionary<int, float> m_lastShot = new Dictionary<int, float>();
+    int m_tick;
     float m_restartTime;
     float m_nextPickup;
 
@@ -28,13 +28,15 @@ public partial class NetworkGame
     {
         NetObject obj = CreateNetObject(type);
         obj.id = m_linking.Register(obj.gameObject);
-        m_replicationServer.MarkCreate(obj.id);
+        foreach (ClientProxy client in m_server.Clients)
+            if (client.replication != null) client.replication.MarkCreate(obj.id);
         return obj;
     }
 
     void Despawn(NetObject obj)
     {
-        m_replicationServer.MarkDestroy(obj.id);
+        foreach (ClientProxy client in m_server.Clients)
+            if (client.replication != null) client.replication.MarkDestroy(obj.id);
         OnNetObjectDestroyed(obj);
         m_linking.Unregister(obj.id);
         Destroy(obj.gameObject);
@@ -42,13 +44,24 @@ public partial class NetworkGame
 
     void Tick()
     {
-        foreach (int id in m_linking.Ids) m_replicationServer.MarkUpdate(id);
-        foreach (byte[] packet in m_replicationServer.WritePackets()) m_server.SendReplication(packet);
+        m_tick++;
+        foreach (ClientProxy client in m_server.Clients)
+        {
+            if (client.replication == null) continue;
+
+            foreach (int id in m_linking.Ids) client.replication.MarkUpdate(id);
+            List<byte[]> packets = client.replication.WritePackets(m_tick);
+            for (int i = 0; i < packets.Count; i++)
+                client.replication.OnSent(i, m_server.SendPacket(packets[i], client));
+        }
     }
 
-    public void OnClientWelcomed()
+    public void OnClientWelcomed(ClientProxy client)
     {
-        foreach (int id in m_linking.Ids) m_replicationServer.MarkCreate(id);
+        client.replication = new ReplicationManagerServer(m_linking);
+        client.delivery.onDeliverySuccess += client.replication.HandleDeliverySuccess;
+        client.delivery.onDeliveryFailure += client.replication.HandleDeliveryFailure;
+        foreach (int id in m_linking.Ids) client.replication.MarkCreate(id);
     }
 
     public bool TryGetPlayerObject(int playerId, out int objectId)

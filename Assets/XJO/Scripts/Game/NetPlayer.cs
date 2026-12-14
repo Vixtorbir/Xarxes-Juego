@@ -13,6 +13,7 @@ public class NetPlayer : NetObject
 
     public Vector3 networkPosition;
     public float networkRotation;
+    public Interpolation history = new Interpolation();
 
     public Material flashMaterial;
 
@@ -45,7 +46,9 @@ public class NetPlayer : NetObject
         networkPosition = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
         networkRotation = reader.ReadSingle();
         health = reader.ReadInt32();
+        int lastRespawns = respawns;
         respawns = reader.ReadInt32();
+        if (respawns != lastRespawns) history.Clear();      // back at the spawn, do not slide there
     }
 
     void Update()

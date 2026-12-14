@@ -38,6 +38,8 @@ public class LobbyServer : MonoBehaviour
     public List<string> gameNames = new List<string>();
     public NetworkGame game;
 
+    public IEnumerable<ClientProxy> Clients { get { return m_clients; } }
+
     public NetSim Sim
     {
         get
@@ -404,7 +406,7 @@ public class LobbyServer : MonoBehaviour
         welcome.objectId = objectId;
         SendPacket(Messages.Welcome(welcome), client);
 
-        if (newAddress) game.OnClientWelcomed();
+        if (newAddress) game.OnClientWelcomed(client);
     }
 
     ClientProxy FindClient(int playerId, int token)
@@ -428,12 +430,6 @@ public class LobbyServer : MonoBehaviour
         if (dto.playerId != client.playerId || dto.shotId <= client.lastShotId || game == null) return;
         client.lastShotId = dto.shotId;
         game.OnShootRequest(dto);
-    }
-
-    public void SendReplication(byte[] packet)
-    {
-        foreach (ClientProxy client in m_clients)
-            if (client.udpAddress != null) SendPacket(packet, client);
     }
 
     public int SendPacket(byte[] bytes, ClientProxy client)

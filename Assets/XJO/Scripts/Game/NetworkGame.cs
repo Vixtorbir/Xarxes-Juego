@@ -14,6 +14,7 @@ public partial class NetworkGame : MonoBehaviour
     public float arenaSize = 9f;
     public float sendInterval = 0.05f;
     public float smoothing = 15f;
+    public bool interpolation = true;
 
     public float shootCooldown = 0.4f;
     public float bulletSpeed = 15f;
@@ -54,6 +55,7 @@ public partial class NetworkGame : MonoBehaviour
 
     readonly LinkingContext m_linking = new LinkingContext();
     ReplicationManagerClient m_replicationClient;
+    readonly RenderClock m_clock = new RenderClock();
 
     readonly Dictionary<int, NetPlayer> m_players = new Dictionary<int, NetPlayer>();
     readonly List<NetBullet> m_bullets = new List<NetBullet>();
@@ -77,7 +79,6 @@ public partial class NetworkGame : MonoBehaviour
             m_server.game = this;
             m_names = m_server.gameNames;
             m_localId = 0;
-            m_replicationServer = new ReplicationManagerServer(m_linking);
             CreateWorld();
         }
         else if (m_client != null)
@@ -207,8 +208,13 @@ public partial class NetworkGame : MonoBehaviour
                 TryShoot(me);
             }
         }
+        m_clock.Update(Time.deltaTime);
         foreach (NetPlayer player in m_players.Values)
-            if (!player.isLocal) player.MoveTowardsNetworkState(smoothing);
+        {
+            if (player.isLocal) continue;
+            if (m_client != null && interpolation && player.history.Count > 0) DrawRemotePlayer(player);
+            else player.MoveTowardsNetworkState(smoothing);
+        }
 
         if (m_server != null)
         {
@@ -246,6 +252,12 @@ public partial class NetworkGame : MonoBehaviour
         m_appliedRespawns = me.respawns;
         me.Teleport(SpawnPosition(me.playerId), SpawnRotation(me.playerId));
         m_verticalSpeed = 0f;
+    }
+
+    void DrawRemotePlayer(NetPlayer player)
+    {
+        player.transform.position = player.history.At(m_clock.ShownTick);
+        player.transform.rotation = Quaternion.Slerp(player.transform.rotation, Quaternion.Euler(0f, player.networkRotation, 0f), smoothing * Time.deltaTime);
     }
 
     void MoveLocalPlayer(NetPlayer me)
@@ -328,6 +340,15 @@ public partial class NetworkGame : MonoBehaviour
     public void OnReplicationPacket(BinaryReader content)
     {
         m_replicationClient.ReadPacket(content);
+        m_clock.OnPacket(m_replicationClient.LastTick);
+    }
+
+    public void OnNetObjectRead(NetObject obj)
+    {
+        if (obj.type != NetObjectType.Player) return;
+
+        NetPlayer player = (NetPlayer)obj;
+        if (!player.isLocal) player.history.Add(m_replicationClient.LastTick, player.networkPosition);
     }
 
     public void OnLeaveButton()
