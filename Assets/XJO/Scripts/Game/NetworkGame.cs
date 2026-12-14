@@ -318,6 +318,7 @@ public partial class NetworkGame : MonoBehaviour
         dto.dirX = player.forward.x;
         dto.dirZ = player.forward.z;
 
+        me.ShowShot();
         if (m_server != null) OnShootRequest(dto);
         else m_client.SendShoot(dto);
     }
