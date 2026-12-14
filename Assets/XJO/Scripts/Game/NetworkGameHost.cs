@@ -66,7 +66,11 @@ public partial class NetworkGame
     {
         if (m_players.ContainsKey(m_localId))
         {
-            ApplyInput(m_players[m_localId], ReadInput());
+            NetPlayer me = m_players[m_localId];
+            PlayerInput input = ReadInput();
+            m_predicted.Predict(input);
+            ApplyInput(me, input);
+            m_predicted.Reconcile(me.networkPosition, me.lastInput, true);     // the host has no latency, nothing to replay
         }
         foreach (ClientProxy client in m_server.Clients)
         {

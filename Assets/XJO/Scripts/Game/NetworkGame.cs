@@ -9,6 +9,8 @@ using UnityEngine.SceneManagement;
 public partial class NetworkGame : MonoBehaviour
 {
     public float smoothing = 15f;
+    public bool prediction = true;
+    public bool reconciliation = true;
     public bool interpolation = true;
     public bool lagCompensation = true;
 
@@ -58,6 +60,7 @@ public partial class NetworkGame : MonoBehaviour
     readonly List<NetPickup> m_pickups = new List<NetPickup>();
     NetGameState m_state;
 
+    PredictedPlayer m_predicted;
     float m_sendTimer;
     float m_nextShot;
     int m_nextInput;
@@ -178,6 +181,7 @@ public partial class NetworkGame : MonoBehaviour
         {
             m_appliedRespawns = player.respawns;
             m_rotationY = player.networkRotation;
+            m_predicted = new PredictedPlayer(player.networkPosition);
         }
 
         m_players[id] = player;
@@ -205,7 +209,8 @@ public partial class NetworkGame : MonoBehaviour
         m_clock.Update(Time.deltaTime);
         foreach (NetPlayer player in m_players.Values)
         {
-            if (!player.isLocal && m_client != null && interpolation && player.history.Count > 0) DrawRemotePlayer(player);
+            if (player.isLocal && (m_server != null || prediction)) DrawLocalPlayer(player);
+            else if (!player.isLocal && m_client != null && interpolation && player.history.Count > 0) DrawRemotePlayer(player);
             else player.MoveTowardsNetworkState(smoothing);
         }
 
@@ -248,6 +253,14 @@ public partial class NetworkGame : MonoBehaviour
 
         m_appliedRespawns = me.respawns;
         m_rotationY = SpawnRotation(me.playerId).eulerAngles.y;
+    }
+
+    void DrawLocalPlayer(NetPlayer me)
+    {
+        Vector3 from = m_predicted.previousPosition;
+        if (Vector3.Distance(from, m_predicted.position) > 4f) from = m_predicted.position;    // a respawn, no slide
+        me.transform.position = Vector3.Lerp(from, m_predicted.position, m_sendTimer / Movement.Tick);
+        me.transform.rotation = Quaternion.Euler(0f, m_rotationY, 0f);
     }
 
     void DrawRemotePlayer(NetPlayer player)
@@ -316,7 +329,9 @@ public partial class NetworkGame : MonoBehaviour
             return;
         }
 
-        m_client.SendInput(ReadInput());
+        PlayerInput input = ReadInput();
+        if (prediction) m_predicted.Predict(input);
+        m_client.SendInput(input);
     }
 
     public void OnReplicationPacket(BinaryReader content)
@@ -330,7 +345,8 @@ public partial class NetworkGame : MonoBehaviour
         if (obj.type != NetObjectType.Player) return;
 
         NetPlayer player = (NetPlayer)obj;
-        if (!player.isLocal) player.history.Add(m_replicationClient.LastTick, player.networkPosition);
+        if (player.isLocal) m_predicted.Reconcile(player.networkPosition, player.lastInput, reconciliation);
+        else player.history.Add(m_replicationClient.LastTick, player.networkPosition);
     }
 
     public void OnGameEvent(byte[] message)

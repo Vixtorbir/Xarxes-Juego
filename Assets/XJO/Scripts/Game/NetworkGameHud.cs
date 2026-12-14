@@ -116,6 +116,9 @@ public partial class NetworkGame
         foreach (NetBullet bullet in m_bullets) NetDebugOverlay.Label(bullet.gameObject, bullet.id.ToString());
         foreach (NetPickup pickup in m_pickups) NetDebugOverlay.Label(pickup.gameObject, pickup.id.ToString());
 
+        if (m_client != null && m_predicted != null)
+            NetDebugOverlay.SetLine("Prediction", (prediction ? "on" : "off") + ", reconciliation " + (reconciliation ? "on" : "off") +
+                ", " + m_predicted.Pending + " inputs pending, " + m_predicted.corrections + " corrections");
         if (m_server != null) NetDebugOverlay.SetLine("Lag compensation", lagCompensation ? "on" : "off");
         if (m_client != null)
             NetDebugOverlay.SetLine("Interpolation", (interpolation ? "on" : "off") + ", drawing " +
