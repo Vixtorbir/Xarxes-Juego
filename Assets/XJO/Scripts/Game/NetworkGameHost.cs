@@ -4,6 +4,7 @@ using UnityEngine;
 public partial class NetworkGame
 {
     const float MaxShotOffset = 3f;                 // further from the shooter than this, the shot is refused
+    const int MaxQueuedInputs = 3;                  // more inputs waiting than this, catch up two per tick
 
     readonly Dictionary<int, float> m_lastShot = new Dictionary<int, float>();
     int m_tick;
@@ -69,7 +70,11 @@ public partial class NetworkGame
         }
         foreach (ClientProxy client in m_server.Clients)
         {
-            while (client.inputs.Count > 0)             // every input, not only the newest
+            // Every input, once and in order, one per tick as the client made them. With jitter or a loss, a tick
+            // gets none and the next one two: the spare one waits a tick, so the player keeps a steady speed.
+            // If the queue grows (a long freeze), two per tick until it is back.
+            int count = client.inputs.Count > MaxQueuedInputs ? 2 : 1;
+            for (int i = 0; i < count && client.inputs.Count > 0; i++)
             {
                 PlayerInput input = client.inputs.Dequeue();
                 if (m_players.ContainsKey(client.playerId)) ApplyInput(m_players[client.playerId], input);
