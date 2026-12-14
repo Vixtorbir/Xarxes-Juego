@@ -2,28 +2,22 @@ using System.IO;
 
 public static class Serializer
 {
-    public static void Write(BinaryWriter writer, TransformDTO dto)
+    public static void Write(BinaryWriter writer, PlayerInput input)
     {
-        writer.Write(dto.objectId);
-        writer.Write(dto.sequence);
-        writer.Write(dto.respawns);
-        writer.Write(dto.x);
-        writer.Write(dto.y);
-        writer.Write(dto.z);
-        writer.Write(dto.rotationY);
+        writer.Write(input.number);
+        writer.Write(input.x);
+        writer.Write(input.z);
+        writer.Write(input.rotationY);
     }
 
-    public static TransformDTO ReadTransformDTO(BinaryReader reader)
+    public static PlayerInput ReadPlayerInput(BinaryReader reader)
     {
-        TransformDTO dto = new TransformDTO();
-        dto.objectId = reader.ReadInt32();
-        dto.sequence = reader.ReadInt32();
-        dto.respawns = reader.ReadInt32();
-        dto.x = reader.ReadSingle();
-        dto.y = reader.ReadSingle();
-        dto.z = reader.ReadSingle();
-        dto.rotationY = reader.ReadSingle();
-        return dto;
+        PlayerInput input = new PlayerInput();
+        input.number = reader.ReadInt32();
+        input.x = reader.ReadSingle();
+        input.z = reader.ReadSingle();
+        input.rotationY = reader.ReadSingle();
+        return input;
     }
 
     public static void Write(BinaryWriter writer, ShootDTO dto)

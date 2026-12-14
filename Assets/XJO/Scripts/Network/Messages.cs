@@ -11,11 +11,11 @@ public static class Messages
         return stream.ToArray();
     }
 
-    public static byte[] Transform(TransformDTO dto)
+    public static byte[] Input(PlayerInput input)
     {
         MemoryStream stream = new MemoryStream();
-        BinaryWriter writer = NewMessage(stream, MsgType.Transform);
-        Serializer.Write(writer, dto);
+        BinaryWriter writer = NewMessage(stream, MsgType.Input);
+        Serializer.Write(writer, input);
         return stream.ToArray();
     }
 

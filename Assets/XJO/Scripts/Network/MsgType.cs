@@ -1,7 +1,6 @@
 public enum MsgType : byte
 {
     Text = 1,
-    Transform = 2,
     Shoot = 3,
     Replication = 4,
     Hello = 5,
@@ -9,4 +8,5 @@ public enum MsgType : byte
     Events = 7,
     Hit = 8,
     Kill = 9,
+    Input = 10,
 }

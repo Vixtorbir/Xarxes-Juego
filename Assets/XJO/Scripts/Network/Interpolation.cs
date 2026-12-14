@@ -39,7 +39,6 @@ public class Interpolation
 public class RenderClock
 {
     const float Delay = 2f;                         // ticks behind the newest state
-    const float TickTime = 0.05f;                   // the host's send interval
 
     public float renderTick;
     public int newestTick;
@@ -48,7 +47,7 @@ public class RenderClock
 
     public void Update(float deltaTime)
     {
-        renderTick += deltaTime / TickTime;
+        renderTick += deltaTime / Movement.Tick;
     }
 
     public void OnPacket(int tick)

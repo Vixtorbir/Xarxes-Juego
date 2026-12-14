@@ -34,6 +34,7 @@ public class LobbyClient : MonoBehaviour
     DeliveryNotificationManager m_delivery;
     ReliableChannel m_eventsOut;
     ReliableChannel m_eventsIn;
+    ReliableChannel m_inputsOut;
     IPAddress m_serverAddress;
     EndPoint m_serverEndPoint;
     readonly List<string> m_chat = new List<string>();
@@ -283,8 +284,11 @@ public class LobbyClient : MonoBehaviour
         m_delivery = new DeliveryNotificationManager();
         m_eventsOut = new ReliableChannel(MsgType.Events);
         m_eventsIn = new ReliableChannel(MsgType.Events);
+        m_inputsOut = new ReliableChannel(MsgType.Input);
         m_delivery.onDeliverySuccess += m_eventsOut.HandleDeliverySuccess;
         m_delivery.onDeliveryFailure += m_eventsOut.HandleDeliveryFailure;
+        m_delivery.onDeliverySuccess += m_inputsOut.HandleDeliverySuccess;
+        m_delivery.onDeliveryFailure += m_inputsOut.HandleDeliveryFailure;
         m_inGame = true;
         m_lastReceived = Time.time;
         InvokeRepeating("SendHello", 0f, helloInterval);
@@ -348,9 +352,11 @@ public class LobbyClient : MonoBehaviour
         SendPacket(Messages.Hello(localId, m_token));
     }
 
-    public void SendTransform(TransformDTO dto)
+    public void SendInput(PlayerInput input)
     {
-        SendPacket(Messages.Transform(dto));
+        m_inputsOut.Send(Messages.Input(input));
+        byte[] packet = m_inputsOut.WritePacket();
+        if (packet != null) m_inputsOut.OnSent(SendPacket(packet));
     }
 
     public void SendEmpty()
