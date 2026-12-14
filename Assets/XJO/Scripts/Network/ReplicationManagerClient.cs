@@ -5,7 +5,7 @@ public class ReplicationManagerClient
 {
     readonly LinkingContext m_linking;
     readonly NetworkGame m_game;
-    int m_lastSequence = -1;
+    int m_lastTick = -1;
 
     public ReplicationManagerClient(LinkingContext linking, NetworkGame game)
     {
@@ -13,11 +13,13 @@ public class ReplicationManagerClient
         m_game = game;
     }
 
+    public int LastTick { get { return m_lastTick; } }
+
     public void ReadPacket(BinaryReader reader)
     {
-        int sequence = reader.ReadInt32();
-        if (sequence <= m_lastSequence) return;
-        m_lastSequence = sequence;
+        int tick = reader.ReadInt32();
+        if (tick < m_lastTick) return;              // a tick can come in more than one packet
+        m_lastTick = tick;
 
         int count = reader.ReadInt32();
         for (int i = 0; i < count; i++)

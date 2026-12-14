@@ -4,6 +4,7 @@ using UnityEngine;
 public partial class NetworkGame
 {
     readonly Dictionary<int, float> m_lastShot = new Dictionary<int, float>();
+    int m_tick;
     float m_restartTime;
     float m_nextPickup;
 
@@ -43,12 +44,13 @@ public partial class NetworkGame
 
     void Tick()
     {
+        m_tick++;
         foreach (ClientProxy client in m_server.Clients)
         {
             if (client.replication == null) continue;
 
             foreach (int id in m_linking.Ids) client.replication.MarkUpdate(id);
-            List<byte[]> packets = client.replication.WritePackets();
+            List<byte[]> packets = client.replication.WritePackets(m_tick);
             for (int i = 0; i < packets.Count; i++)
                 client.replication.OnSent(i, m_server.SendPacket(packets[i], client));
         }

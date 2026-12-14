@@ -18,7 +18,6 @@ public class ReplicationManagerServer
     readonly Dictionary<int, ReplicationAction> m_pending = new Dictionary<int, ReplicationAction>();
     readonly List<List<(int id, ReplicationAction action)>> m_written = new List<List<(int, ReplicationAction)>>();
     readonly Dictionary<int, List<(int id, ReplicationAction action)>> m_carried = new Dictionary<int, List<(int, ReplicationAction)>>();
-    int m_sequence;
 
     public ReplicationManagerServer(LinkingContext linking)
     {
@@ -41,7 +40,7 @@ public class ReplicationManagerServer
             m_pending[id] = ReplicationAction.Update;
     }
 
-    public List<byte[]> WritePackets()
+    public List<byte[]> WritePackets(int tick)
     {
         m_written.Clear();
         List<byte[]> packets = new List<byte[]>();
@@ -56,7 +55,7 @@ public class ReplicationManagerServer
             byte[] entry = WriteEntry(pending.Key, action);
             if (entries.Count > 0 && size + entry.Length > MaxPacketSize)
             {
-                packets.Add(WritePacket(entries));
+                packets.Add(WritePacket(tick, entries));
                 m_written.Add(carried);
                 entries.Clear();
                 carried = new List<(int, ReplicationAction)>();
@@ -66,7 +65,7 @@ public class ReplicationManagerServer
             carried.Add((pending.Key, action));
             size += entry.Length;
         }
-        packets.Add(WritePacket(entries));
+        packets.Add(WritePacket(tick, entries));
         m_written.Add(carried);
 
         m_pending.Clear();
@@ -95,12 +94,12 @@ public class ReplicationManagerServer
         }
     }
 
-    byte[] WritePacket(List<byte[]> entries)
+    byte[] WritePacket(int tick, List<byte[]> entries)
     {
         MemoryStream stream = new MemoryStream();
         BinaryWriter writer = new BinaryWriter(stream);
         writer.Write((byte)MsgType.Replication);
-        writer.Write(m_sequence++);
+        writer.Write(tick);
         writer.Write(entries.Count);
         foreach (byte[] entry in entries) writer.Write(entry);
         return stream.ToArray();
