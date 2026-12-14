@@ -105,6 +105,13 @@ public partial class NetworkGame : MonoBehaviour
         NetDebugOverlay.AddSlider("Latency (s)", () => sim.latency, v => sim.latency = v, 0f, 0.5f);
         NetDebugOverlay.AddSlider("Jitter (s)", () => sim.jitter, v => sim.jitter = v, 0f, 0.1f);
         NetDebugOverlay.AddSlider("Packet loss", () => sim.dropChance, v => sim.dropChance = v, 0f, 0.5f);
+        if (m_client != null)
+        {
+            NetDebugOverlay.AddButton("Prediction on / off", () => prediction = !prediction);
+            NetDebugOverlay.AddButton("Reconciliation on / off", () => reconciliation = !reconciliation);
+            NetDebugOverlay.AddButton("Interpolation on / off", () => interpolation = !interpolation);
+        }
+        if (m_server != null) NetDebugOverlay.AddButton("Lag compensation on / off", () => lagCompensation = !lagCompensation);
         NetDebugOverlay.AddButton(m_server != null ? "End game" : "Disconnect", OnLeaveButton);
     }
 
