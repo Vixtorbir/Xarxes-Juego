@@ -45,6 +45,7 @@ public partial class NetworkGame
     void Tick()
     {
         m_tick++;
+        foreach (NetPlayer player in m_players.Values) player.history.Add(m_tick, PlayerPosition(player));
         foreach (ClientProxy client in m_server.Clients)
         {
             if (client.replication == null) continue;
@@ -126,6 +127,7 @@ public partial class NetworkGame
         bullet.ownerId = dto.playerId;
         bullet.direction = direction;
         bullet.timeLeft = bulletLifetime;
+        bullet.rewind = Mathf.Clamp(m_tick - dto.tick, 0f, Interpolation.MaxStates);
         bullet.transform.position = new Vector3(dto.x, dto.y + 0.3f, dto.z) + direction * 0.6f;
         OnNetObjectCreated(bullet);
         return true;
@@ -153,12 +155,20 @@ public partial class NetworkGame
         {
             if (player.playerId == bullet.ownerId) continue;
 
-            Vector3 offset = bullet.transform.position - PlayerPosition(player);
+            Vector3 offset = bullet.transform.position - TargetPosition(player, bullet);
             if (Mathf.Abs(offset.y) > 1.2f) continue;
             offset.y = 0f;
             if (offset.magnitude < hitRadius) return player;
         }
         return null;
+    }
+
+    Vector3 TargetPosition(NetPlayer player, NetBullet bullet)
+    {
+        if (!lagCompensation || player.history.Count == 0) return PlayerPosition(player);
+
+        float now = m_tick + m_sendTimer / sendInterval;
+        return player.history.At(now - bullet.rewind);  // where the shooter saw it
     }
 
     Vector3 PlayerPosition(NetPlayer player)

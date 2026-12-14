@@ -90,6 +90,7 @@ public class NetPlayer : NetObject
     public void SendToSpawn(Vector3 position, Quaternion rotation)
     {
         respawns++;
+        history.Clear();
         if (!isLocal) Teleport(position, rotation);
     }
 }

@@ -30,6 +30,7 @@ public static class Serializer
     {
         writer.Write(dto.playerId);
         writer.Write(dto.time);
+        writer.Write(dto.tick);
         writer.Write(dto.x);
         writer.Write(dto.y);
         writer.Write(dto.z);
@@ -42,6 +43,7 @@ public static class Serializer
         ShootDTO dto = new ShootDTO();
         dto.playerId = reader.ReadInt32();
         dto.time = reader.ReadSingle();
+        dto.tick = reader.ReadSingle();
         dto.x = reader.ReadSingle();
         dto.y = reader.ReadSingle();
         dto.z = reader.ReadSingle();

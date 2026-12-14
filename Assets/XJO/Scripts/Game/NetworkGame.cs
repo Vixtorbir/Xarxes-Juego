@@ -15,6 +15,7 @@ public partial class NetworkGame : MonoBehaviour
     public float sendInterval = 0.05f;
     public float smoothing = 15f;
     public bool interpolation = true;
+    public bool lagCompensation = true;
 
     public float shootCooldown = 0.4f;
     public float bulletSpeed = 15f;
@@ -310,6 +311,7 @@ public partial class NetworkGame : MonoBehaviour
         ShootDTO dto = new ShootDTO();
         dto.playerId = m_localId;
         dto.time = Time.time;
+        dto.tick = m_server != null ? m_tick : m_clock.ShownTick;     // the moment the shooter saw the others
         dto.x = player.position.x;
         dto.y = player.position.y;
         dto.z = player.position.z;
