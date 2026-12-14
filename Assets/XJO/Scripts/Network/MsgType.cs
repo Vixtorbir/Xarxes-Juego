@@ -6,4 +6,5 @@ public enum MsgType : byte
     Replication = 4,
     Hello = 5,
     Welcome = 6,
+    Events = 7,
 }

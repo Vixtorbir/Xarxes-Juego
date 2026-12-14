@@ -376,10 +376,17 @@ public class LobbyServer : MonoBehaviour
             case MsgType.Transform:
                 OnTransformReceived(client, Serializer.ReadTransformDTO(content));
                 break;
-            case MsgType.Shoot:
-                OnShootReceived(client, Serializer.ReadShootDTO(content));
+            case MsgType.Events:
+                client.eventsIn.ReadPacket(content, message => OnClientEvent(client, message));
                 break;
         }
+    }
+
+    void OnClientEvent(ClientProxy client, byte[] message)
+    {
+        BinaryReader content;
+        MsgType type = Messages.Read(message, out content);
+        if (type == MsgType.Shoot) OnShootReceived(client, Serializer.ReadShootDTO(content));
     }
 
     void OnHello(int playerId, int token, EndPoint from, DeliveryNotificationManager delivery)
@@ -427,8 +434,7 @@ public class LobbyServer : MonoBehaviour
 
     void OnShootReceived(ClientProxy client, ShootDTO dto)
     {
-        if (dto.playerId != client.playerId || dto.shotId <= client.lastShotId || game == null) return;
-        client.lastShotId = dto.shotId;
+        if (dto.playerId != client.playerId || game == null) return;
         game.OnShootRequest(dto);
     }
 

@@ -66,7 +66,6 @@ public partial class NetworkGame : MonoBehaviour
     float m_sendTimer;
     float m_nextShot;
     int m_stateSequence;
-    int m_shotId;
     int m_appliedRespawns;
 
     void Start()
@@ -229,7 +228,11 @@ public partial class NetworkGame : MonoBehaviour
         {
             m_sendTimer = 0f;
             if (m_server != null) Tick();
-            else SendLocalState(me);
+            else
+            {
+                SendLocalState(me);
+                m_client.SendEvents();
+            }
         }
     }
 
@@ -307,7 +310,7 @@ public partial class NetworkGame : MonoBehaviour
         Transform player = me.transform;
         ShootDTO dto = new ShootDTO();
         dto.playerId = m_localId;
-        dto.shotId = ++m_shotId;
+        dto.time = Time.time;
         dto.x = player.position.x;
         dto.y = player.position.y;
         dto.z = player.position.z;

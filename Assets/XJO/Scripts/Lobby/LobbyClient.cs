@@ -28,18 +28,14 @@ public class LobbyClient : MonoBehaviour
     public TMP_InputField chatInput;
 
     const int MaxChatLines = 14;
-    const int ShotCopies = 3;
-    const float ShotCopySpacing = 0.05f;
-
-    struct ShotCopy { public float time; public byte[] data; }
 
     TcpLink m_link;
     UdpChannel m_udp;
     DeliveryNotificationManager m_delivery;
+    ReliableChannel m_eventsOut;
     IPAddress m_serverAddress;
     EndPoint m_serverEndPoint;
     readonly List<string> m_chat = new List<string>();
-    readonly List<ShotCopy> m_shotCopies = new List<ShotCopy>();
     bool m_connecting;
     Socket m_connectSocket;
     volatile bool m_connectDone;
@@ -83,7 +79,6 @@ public class LobbyClient : MonoBehaviour
         if (m_udp != null)
         {
             ReceiveUdp();
-            SendShotCopies();
             m_delivery.ProcessTimedOutPackets();
             if (m_udp != null) m_udp.Update();
         }
@@ -285,6 +280,9 @@ public class LobbyClient : MonoBehaviour
         }
 
         m_delivery = new DeliveryNotificationManager();
+        m_eventsOut = new ReliableChannel(MsgType.Events);
+        m_delivery.onDeliverySuccess += m_eventsOut.HandleDeliverySuccess;
+        m_delivery.onDeliveryFailure += m_eventsOut.HandleDeliveryFailure;
         m_inGame = true;
         m_lastReceived = Time.time;
         InvokeRepeating("SendHello", 0f, helloInterval);
@@ -352,28 +350,13 @@ public class LobbyClient : MonoBehaviour
 
     public void SendShoot(ShootDTO dto)
     {
-        byte[] data = Messages.Shoot(dto);
-        for (int i = 0; i < ShotCopies; i++)
-        {
-            ShotCopy copy = new ShotCopy();
-            copy.time = Time.time + i * ShotCopySpacing;
-            copy.data = data;
-            m_shotCopies.Add(copy);
-        }
-        SendShotCopies();
+        m_eventsOut.Send(Messages.Shoot(dto));
     }
 
-    void SendShotCopies()
+    public void SendEvents()
     {
-        for (int i = 0; i < m_shotCopies.Count; )
-        {
-            if (Time.time >= m_shotCopies[i].time)
-            {
-                SendPacket(m_shotCopies[i].data);
-                m_shotCopies.RemoveAt(i);
-            }
-            else i++;
-        }
+        byte[] packet = m_eventsOut.WritePacket();
+        if (packet != null) m_eventsOut.OnSent(SendPacket(packet));
     }
 
     int SendPacket(byte[] bytes)

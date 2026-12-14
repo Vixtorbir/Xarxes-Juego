@@ -108,8 +108,8 @@ public partial class NetworkGame
     public bool OnShootRequest(ShootDTO dto)
     {
         if (!m_players.ContainsKey(dto.playerId) || m_state.winnerId >= 0) return false;
-        if (m_lastShot.ContainsKey(dto.playerId) && Time.time - m_lastShot[dto.playerId] < shootCooldown * 0.8f) return false;
-        m_lastShot[dto.playerId] = Time.time;
+        if (m_lastShot.ContainsKey(dto.playerId) && dto.time - m_lastShot[dto.playerId] < shootCooldown * 0.8f) return false;
+        m_lastShot[dto.playerId] = dto.time;        // the shooter's clock, shots can arrive together after a loss
 
         Vector3 direction = new Vector3(dto.dirX, 0f, dto.dirZ).normalized;
         if (direction == Vector3.zero) return false;
