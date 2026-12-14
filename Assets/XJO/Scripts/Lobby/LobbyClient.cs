@@ -86,6 +86,7 @@ public class LobbyClient : MonoBehaviour
         {
             ReceiveUdp();
             SendShotCopies();
+            m_delivery.ProcessTimedOutPackets();
             if (m_udp != null) m_udp.Update();
         }
         if (m_inGame) NetDebugOverlay.SetLine("Me", userName + ", player " + localId + ", ping " + PingMs + " ms");
@@ -352,6 +353,11 @@ public class LobbyClient : MonoBehaviour
     public void SendTransform(TransformDTO dto)
     {
         SendPacket(Messages.Transform(dto));
+    }
+
+    public void SendEmpty()
+    {
+        SendPacket(new byte[0]);
     }
 
     public void SendShoot(ShootDTO dto)

@@ -68,6 +68,7 @@ public class LobbyServer : MonoBehaviour
         AcceptClients();
         ReceiveTcp();
         ReceiveUdp();
+        foreach (ClientProxy client in m_clients) client.delivery.ProcessTimedOutPackets();
         m_udp.Update();
         if (m_inGame) ShowClientsInOverlay();
     }
