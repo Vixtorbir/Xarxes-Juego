@@ -8,12 +8,9 @@ using UnityEngine.SceneManagement;
 
 public partial class NetworkGame : MonoBehaviour
 {
-    public float moveSpeed = 6f;
-    public float jumpSpeed = 7f;
-    public float gravity = 20f;
-    public float arenaSize = 9f;
-    public float sendInterval = 0.05f;
     public float smoothing = 15f;
+    public bool prediction = true;
+    public bool reconciliation = true;
     public bool interpolation = true;
     public bool lagCompensation = true;
 
@@ -63,10 +60,11 @@ public partial class NetworkGame : MonoBehaviour
     readonly List<NetPickup> m_pickups = new List<NetPickup>();
     NetGameState m_state;
 
-    float m_verticalSpeed;
+    PredictedPlayer m_predicted;
     float m_sendTimer;
     float m_nextShot;
-    int m_stateSequence;
+    int m_nextInput;
+    float m_rotationY;
     int m_appliedRespawns;
 
     void Start()
@@ -98,6 +96,7 @@ public partial class NetworkGame : MonoBehaviour
         leaveButtonText.text = m_server != null ? "End game" : "Leave";
         UpdateHud();
         SetUpDebugOverlay();
+        ReadTestOptions();
     }
 
     void SetUpDebugOverlay()
@@ -107,6 +106,13 @@ public partial class NetworkGame : MonoBehaviour
         NetDebugOverlay.AddSlider("Latency (s)", () => sim.latency, v => sim.latency = v, 0f, 0.5f);
         NetDebugOverlay.AddSlider("Jitter (s)", () => sim.jitter, v => sim.jitter = v, 0f, 0.1f);
         NetDebugOverlay.AddSlider("Packet loss", () => sim.dropChance, v => sim.dropChance = v, 0f, 0.5f);
+        if (m_client != null)
+        {
+            NetDebugOverlay.AddButton("Prediction on / off", () => prediction = !prediction);
+            NetDebugOverlay.AddButton("Reconciliation on / off", () => reconciliation = !reconciliation);
+            NetDebugOverlay.AddButton("Interpolation on / off", () => interpolation = !interpolation);
+        }
+        if (m_server != null) NetDebugOverlay.AddButton("Lag compensation on / off", () => lagCompensation = !lagCompensation);
         NetDebugOverlay.AddButton(m_server != null ? "End game" : "Disconnect", OnLeaveButton);
     }
 
@@ -179,7 +185,12 @@ public partial class NetworkGame : MonoBehaviour
         player.isLocal = id == m_localId;
         player.transform.position = player.networkPosition;
         player.transform.rotation = Quaternion.Euler(0f, player.networkRotation, 0f);
-        if (player.isLocal) m_appliedRespawns = player.respawns;
+        if (player.isLocal)
+        {
+            m_appliedRespawns = player.respawns;
+            m_rotationY = player.networkRotation;
+            m_predicted = new PredictedPlayer(player.networkPosition);
+        }
 
         m_players[id] = player;
         ShowPlayerLabel(id, true);
@@ -201,17 +212,13 @@ public partial class NetworkGame : MonoBehaviour
         {
             me = m_players[m_localId];
             CheckRespawn(me);
-            if (m_state != null && m_state.winnerId < 0)
-            {
-                MoveLocalPlayer(me);
-                TryShoot(me);
-            }
+            if (m_state != null && m_state.winnerId < 0) TryShoot(me);
         }
         m_clock.Update(Time.deltaTime);
         foreach (NetPlayer player in m_players.Values)
         {
-            if (player.isLocal) continue;
-            if (m_client != null && interpolation && player.history.Count > 0) DrawRemotePlayer(player);
+            if (player.isLocal && (m_server != null || prediction)) DrawLocalPlayer(player);
+            else if (!player.isLocal && m_client != null && interpolation && player.history.Count > 0) DrawRemotePlayer(player);
             else player.MoveTowardsNetworkState(smoothing);
         }
 
@@ -222,15 +229,16 @@ public partial class NetworkGame : MonoBehaviour
             UpdateRounds();
         }
         UpdateHud();
+        UpdateTest(me);
 
         m_sendTimer += Time.deltaTime;
-        if (m_sendTimer >= sendInterval)
+        if (m_sendTimer >= Movement.Tick)
         {
-            m_sendTimer = 0f;
+            m_sendTimer = Mathf.Min(m_sendTimer - Movement.Tick, Movement.Tick);
             if (m_server != null) Tick();
             else
             {
-                SendLocalState(me);
+                SendInput(me);
                 m_client.SendEvents();
             }
         }
@@ -253,8 +261,15 @@ public partial class NetworkGame : MonoBehaviour
         if (me.respawns == m_appliedRespawns) return;
 
         m_appliedRespawns = me.respawns;
-        me.Teleport(SpawnPosition(me.playerId), SpawnRotation(me.playerId));
-        m_verticalSpeed = 0f;
+        m_rotationY = SpawnRotation(me.playerId).eulerAngles.y;
+    }
+
+    void DrawLocalPlayer(NetPlayer me)
+    {
+        Vector3 from = m_predicted.previousPosition;
+        if (Vector3.Distance(from, m_predicted.position) > 4f) from = m_predicted.position;    // a respawn, no slide
+        me.transform.position = Vector3.Lerp(from, m_predicted.position, m_sendTimer / Movement.Tick);
+        me.transform.rotation = Quaternion.Euler(0f, m_rotationY, 0f);
     }
 
     void DrawRemotePlayer(NetPlayer player)
@@ -263,14 +278,12 @@ public partial class NetworkGame : MonoBehaviour
         player.transform.rotation = Quaternion.Slerp(player.transform.rotation, Quaternion.Euler(0f, player.networkRotation, 0f), smoothing * Time.deltaTime);
     }
 
-    void MoveLocalPlayer(NetPlayer me)
+    PlayerInput ReadInput()
     {
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard == null) return;
-
-        Transform player = me.transform;
         Vector3 direction = Vector3.zero;
-        if (!m_chatOpen)
+        Keyboard keyboard = Keyboard.current;
+        if (m_bot && m_state != null && m_state.winnerId < 0) direction = BotDirection();
+        else if (keyboard != null && !m_chatOpen && m_state != null && m_state.winnerId < 0)     // nobody moves while the round is over
         {
             if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.z += 1f;
             if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) direction.z -= 1f;
@@ -278,27 +291,19 @@ public partial class NetworkGame : MonoBehaviour
             if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) direction.x -= 1f;
         }
 
+        if (m_bot) OnBotInput(direction);
         if (direction != Vector3.zero)
         {
             direction.Normalize();
-            player.rotation = Quaternion.LookRotation(direction);
+            m_rotationY = Quaternion.LookRotation(direction).eulerAngles.y;
         }
 
-        if (player.position.y <= GroundY)
-        {
-            m_verticalSpeed = 0f;
-            if (!m_chatOpen && keyboard.spaceKey.wasPressedThisFrame) m_verticalSpeed = jumpSpeed;
-        }
-        else
-        {
-            m_verticalSpeed -= gravity * Time.deltaTime;
-        }
-
-        Vector3 position = player.position + direction * moveSpeed * Time.deltaTime;
-        position.y = Mathf.Max(GroundY, position.y + m_verticalSpeed * Time.deltaTime);
-        position.x = Mathf.Clamp(position.x, -arenaSize, arenaSize);
-        position.z = Mathf.Clamp(position.z, -arenaSize, arenaSize);
-        player.position = position;
+        PlayerInput input = new PlayerInput();
+        input.number = m_nextInput++;
+        input.x = direction.x;
+        input.z = direction.z;
+        input.rotationY = m_rotationY;
+        return input;
     }
 
     void TryShoot(NetPlayer me)
@@ -306,27 +311,29 @@ public partial class NetworkGame : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         Mouse mouse = Mouse.current;
         bool overButton = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        bool pressed = (keyboard != null && keyboard.fKey.wasPressedThisFrame) || (mouse != null && mouse.leftButton.wasPressedThisFrame && !overButton);
+        Vector3 direction = Quaternion.Euler(0f, m_rotationY, 0f) * Vector3.forward;
+        bool pressed = m_bot ? BotWantsToShoot(me, ref direction) :
+            (keyboard != null && keyboard.fKey.wasPressedThisFrame) || (mouse != null && mouse.leftButton.wasPressedThisFrame && !overButton);
         if (!pressed || m_chatOpen || Time.time < m_nextShot) return;
         m_nextShot = Time.time + shootCooldown;
 
-        Transform player = me.transform;
+        Vector3 position = me.transform.position;
         ShootDTO dto = new ShootDTO();
         dto.playerId = m_localId;
         dto.time = Time.time;
         dto.tick = m_server != null ? m_tick : m_clock.ShownTick;     // the moment the shooter saw the others
-        dto.x = player.position.x;
-        dto.y = player.position.y;
-        dto.z = player.position.z;
-        dto.dirX = player.forward.x;
-        dto.dirZ = player.forward.z;
+        dto.x = position.x;
+        dto.y = position.y;
+        dto.z = position.z;
+        dto.dirX = direction.x;
+        dto.dirZ = direction.z;
 
         me.ShowShot();
         if (m_server != null) OnShootRequest(dto);
         else m_client.SendShoot(dto);
     }
 
-    void SendLocalState(NetPlayer me)
+    void SendInput(NetPlayer me)
     {
         if (me == null)
         {
@@ -334,15 +341,9 @@ public partial class NetworkGame : MonoBehaviour
             return;
         }
 
-        TransformDTO dto = new TransformDTO();
-        dto.objectId = me.id;
-        dto.sequence = ++m_stateSequence;
-        dto.respawns = m_appliedRespawns;
-        dto.x = me.transform.position.x;
-        dto.y = me.transform.position.y;
-        dto.z = me.transform.position.z;
-        dto.rotationY = me.transform.eulerAngles.y;
-        m_client.SendTransform(dto);
+        PlayerInput input = ReadInput();
+        if (prediction) m_predicted.Predict(input);
+        m_client.SendInput(input);
     }
 
     public void OnReplicationPacket(BinaryReader content)
@@ -356,7 +357,8 @@ public partial class NetworkGame : MonoBehaviour
         if (obj.type != NetObjectType.Player) return;
 
         NetPlayer player = (NetPlayer)obj;
-        if (!player.isLocal) player.history.Add(m_replicationClient.LastTick, player.networkPosition);
+        if (player.isLocal) m_predicted.Reconcile(player.networkPosition, player.lastInput, reconciliation);
+        else player.history.Add(m_replicationClient.LastTick, player.networkPosition);
     }
 
     public void OnGameEvent(byte[] message)

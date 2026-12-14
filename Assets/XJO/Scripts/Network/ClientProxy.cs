@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Net;
 
 public class ClientProxy
@@ -9,9 +10,10 @@ public class ClientProxy
     public int objectId;
     public EndPoint udpAddress;
     public float lastSeen;
-    public int lastStateSequence;
     public DeliveryNotificationManager delivery = new DeliveryNotificationManager();
     public ReplicationManagerServer replication;
     public ReliableChannel eventsIn = new ReliableChannel(MsgType.Events);
     public ReliableChannel eventsOut = new ReliableChannel(MsgType.Events);
+    public ReliableChannel inputsIn = new ReliableChannel(MsgType.Input);
+    public Queue<PlayerInput> inputs = new Queue<PlayerInput>();
 }

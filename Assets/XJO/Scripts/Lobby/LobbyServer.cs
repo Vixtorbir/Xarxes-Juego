@@ -373,13 +373,20 @@ public class LobbyServer : MonoBehaviour
 
         switch (type)
         {
-            case MsgType.Transform:
-                OnTransformReceived(client, Serializer.ReadTransformDTO(content));
+            case MsgType.Input:
+                client.inputsIn.ReadPacket(content, message => OnClientInput(client, message));
                 break;
             case MsgType.Events:
                 client.eventsIn.ReadPacket(content, message => OnClientEvent(client, message));
                 break;
         }
+    }
+
+    void OnClientInput(ClientProxy client, byte[] message)
+    {
+        BinaryReader content;
+        if (Messages.Read(message, out content) == MsgType.Input)
+            client.inputs.Enqueue(Serializer.ReadPlayerInput(content));
     }
 
     void OnClientEvent(ClientProxy client, byte[] message)
@@ -427,15 +434,6 @@ public class LobbyServer : MonoBehaviour
         foreach (ClientProxy client in m_clients)
             if (client.playerId == playerId && client.token == token) return client;
         return null;
-    }
-
-    void OnTransformReceived(ClientProxy client, TransformDTO dto)
-    {
-        if (dto.objectId != client.objectId || dto.sequence <= client.lastStateSequence) return;
-        int statesSinceLast = dto.sequence - client.lastStateSequence;
-        client.lastStateSequence = dto.sequence;
-
-        if (game != null) game.OnTransformReceived(dto, statesSinceLast);
     }
 
     void OnShootReceived(ClientProxy client, ShootDTO dto)

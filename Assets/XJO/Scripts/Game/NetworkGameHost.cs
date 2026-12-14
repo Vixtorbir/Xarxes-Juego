@@ -3,6 +3,9 @@ using UnityEngine;
 
 public partial class NetworkGame
 {
+    const float MaxShotOffset = 3f;                 // further from the shooter than this, the shot is refused
+    const int MaxQueuedInputs = 3;                  // more inputs waiting than this, catch up two per tick
+
     readonly Dictionary<int, float> m_lastShot = new Dictionary<int, float>();
     int m_tick;
     float m_restartTime;
@@ -45,7 +48,8 @@ public partial class NetworkGame
     void Tick()
     {
         m_tick++;
-        foreach (NetPlayer player in m_players.Values) player.history.Add(m_tick, PlayerPosition(player));
+        ApplyInputs();
+        foreach (NetPlayer player in m_players.Values) player.history.Add(m_tick, player.networkPosition);
         foreach (ClientProxy client in m_server.Clients)
         {
             if (client.replication == null) continue;
@@ -56,6 +60,37 @@ public partial class NetworkGame
                 client.replication.OnSent(i, m_server.SendPacket(packets[i], client));
             m_server.SendEvents(client);
         }
+    }
+
+    void ApplyInputs()
+    {
+        if (m_players.ContainsKey(m_localId))
+        {
+            NetPlayer me = m_players[m_localId];
+            PlayerInput input = ReadInput();
+            m_predicted.Predict(input);
+            ApplyInput(me, input);
+            m_predicted.Reconcile(me.networkPosition, me.lastInput, true);     // the host has no latency, nothing to replay
+        }
+        foreach (ClientProxy client in m_server.Clients)
+        {
+            // Every input, once and in order, one per tick as the client made them. With jitter or a loss, a tick
+            // gets none and the next one two: the spare one waits a tick, so the player keeps a steady speed.
+            // If the queue grows (a long freeze), two per tick until it is back.
+            int count = client.inputs.Count > MaxQueuedInputs ? 2 : 1;
+            for (int i = 0; i < count && client.inputs.Count > 0; i++)
+            {
+                PlayerInput input = client.inputs.Dequeue();
+                if (m_players.ContainsKey(client.playerId)) ApplyInput(m_players[client.playerId], input);
+            }
+        }
+    }
+
+    void ApplyInput(NetPlayer player, PlayerInput input)
+    {
+        if (m_state.winnerId < 0)
+            player.SetNetworkState(Movement.Move(player.networkPosition, input), input.rotationY);
+        player.lastInput = input.number;
     }
 
     public void OnChatRequest(int playerId, string text)
@@ -95,33 +130,6 @@ public partial class NetworkGame
         if (m_server != null && m_players.ContainsKey(playerId)) Despawn(m_players[playerId]);
     }
 
-    public void OnTransformReceived(TransformDTO dto, int statesSinceLast)
-    {
-        GameObject go = m_linking.Find(dto.objectId);
-        if (go == null) return;
-        NetPlayer player = go.GetComponent<NetPlayer>();
-        if (dto.respawns != player.respawns) return;
-
-        Vector3 position = LimitMove(player.networkPosition, new Vector3(dto.x, dto.y, dto.z), statesSinceLast);
-        player.SetNetworkState(position, dto.rotationY);
-    }
-
-    Vector3 LimitMove(Vector3 from, Vector3 to, int statesSinceLast)
-    {
-        float maxJumpHeight = jumpSpeed * jumpSpeed / (2f * gravity);
-        to.x = Mathf.Clamp(to.x, -arenaSize, arenaSize);
-        to.z = Mathf.Clamp(to.z, -arenaSize, arenaSize);
-        to.y = Mathf.Clamp(to.y, GroundY, GroundY + maxJumpHeight + 0.2f);
-
-        float maxStep = 2f * moveSpeed * sendInterval * Mathf.Max(1, statesSinceLast) + 0.5f;
-        Vector3 step = new Vector3(to.x - from.x, 0f, to.z - from.z);
-        if (step.magnitude <= maxStep) return to;
-
-        Vector3 limited = from + step.normalized * maxStep;
-        limited.y = to.y;
-        return limited;
-    }
-
     public bool OnShootRequest(ShootDTO dto)
     {
         if (!m_players.ContainsKey(dto.playerId) || m_state.winnerId >= 0) return false;
@@ -131,6 +139,10 @@ public partial class NetworkGame
         Vector3 direction = new Vector3(dto.dirX, 0f, dto.dirZ).normalized;
         if (direction == Vector3.zero) return false;
 
+        Vector3 offset = new Vector3(dto.x, dto.y, dto.z) - m_players[dto.playerId].networkPosition;
+        offset.y = 0f;
+        if (offset.magnitude > MaxShotOffset) return false;
+
         NetBullet bullet = (NetBullet)Spawn(NetObjectType.Bullet);
         bullet.ownerId = dto.playerId;
         bullet.direction = direction;
@@ -138,6 +150,7 @@ public partial class NetworkGame
         bullet.rewind = Mathf.Clamp(m_tick - dto.tick, 0f, Interpolation.MaxStates);
         bullet.transform.position = new Vector3(dto.x, dto.y + 0.3f, dto.z) + direction * 0.6f;
         OnNetObjectCreated(bullet);
+        CountShot(dto.playerId, false);
         return true;
     }
 
@@ -149,10 +162,14 @@ public partial class NetworkGame
             bullet.timeLeft -= Time.deltaTime;
 
             NetPlayer target = HitPlayer(bullet);
-            if (target != null) OnHit(bullet.ownerId, target);
+            if (target != null)
+            {
+                CountShot(bullet.ownerId, true);
+                OnHit(bullet.ownerId, target);
+            }
 
             Vector3 p = bullet.transform.position;
-            bool outside = Mathf.Abs(p.x) > arenaSize + 1f || Mathf.Abs(p.z) > arenaSize + 1f;
+            bool outside = Mathf.Abs(p.x) > Movement.ArenaSize + 1f || Mathf.Abs(p.z) > Movement.ArenaSize + 1f;
             if (target != null || outside || bullet.timeLeft <= 0f) Despawn(bullet);
         }
     }
@@ -173,16 +190,10 @@ public partial class NetworkGame
 
     Vector3 TargetPosition(NetPlayer player, NetBullet bullet)
     {
-        if (!lagCompensation || player.history.Count == 0) return PlayerPosition(player);
+        if (!lagCompensation || player.history.Count == 0) return player.networkPosition;
 
-        float now = m_tick + m_sendTimer / sendInterval;
+        float now = m_tick + m_sendTimer / Movement.Tick;
         return player.history.At(now - bullet.rewind);  // where the shooter saw it
-    }
-
-    Vector3 PlayerPosition(NetPlayer player)
-    {
-        if (player.isLocal) return player.transform.position;
-        return player.networkPosition;
     }
 
     void OnHit(int shooterId, NetPlayer target)
@@ -227,7 +238,7 @@ public partial class NetworkGame
         {
             foreach (NetPlayer player in m_players.Values)
             {
-                Vector3 offset = PlayerPosition(player) - pickup.position;
+                Vector3 offset = player.networkPosition - pickup.position;
                 offset.y = 0f;
                 if (player.health >= maxHealth || offset.magnitude > pickupRadius) continue;
 
@@ -255,7 +266,7 @@ public partial class NetworkGame
         position.y = 0f;
         foreach (NetPlayer player in m_players.Values)
         {
-            Vector3 p = player.transform.position;
+            Vector3 p = player.networkPosition;
             p.y = 0f;
             if (Vector3.Distance(p, position) < 3f) return false;
         }

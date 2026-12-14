@@ -9,6 +9,7 @@ public class NetPlayer : NetObject
     public int playerId;
     public int health;
     public int respawns;
+    public int lastInput = -1;
 
     public bool isLocal;
 
@@ -26,21 +27,14 @@ public class NetPlayer : NetObject
 
     public override void Write(BinaryWriter writer)
     {
-        Vector3 position = networkPosition;
-        float rotation = networkRotation;
-        if (isLocal)
-        {
-            position = transform.position;
-            rotation = transform.eulerAngles.y;
-        }
-
         writer.Write(playerId);
-        writer.Write(position.x);
-        writer.Write(position.y);
-        writer.Write(position.z);
-        writer.Write(rotation);
+        writer.Write(networkPosition.x);
+        writer.Write(networkPosition.y);
+        writer.Write(networkPosition.z);
+        writer.Write(networkRotation);
         writer.Write(health);
         writer.Write(respawns);
+        writer.Write(lastInput);
     }
 
     public override void Read(BinaryReader reader)
@@ -51,6 +45,7 @@ public class NetPlayer : NetObject
         health = reader.ReadInt32();
         int lastRespawns = respawns;
         respawns = reader.ReadInt32();
+        lastInput = reader.ReadInt32();
         if (respawns != lastRespawns) history.Clear();      // back at the spawn, do not slide there
     }
 
@@ -111,6 +106,6 @@ public class NetPlayer : NetObject
     {
         respawns++;
         history.Clear();
-        if (!isLocal) Teleport(position, rotation);
+        Teleport(position, rotation);
     }
 }
