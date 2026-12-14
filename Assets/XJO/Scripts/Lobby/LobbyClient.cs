@@ -35,6 +35,7 @@ public class LobbyClient : MonoBehaviour
 
     TcpLink m_link;
     UdpChannel m_udp;
+    DeliveryNotificationManager m_delivery;
     IPAddress m_serverAddress;
     EndPoint m_serverEndPoint;
     readonly List<string> m_chat = new List<string>();
@@ -283,6 +284,7 @@ public class LobbyClient : MonoBehaviour
             return;
         }
 
+        m_delivery = new DeliveryNotificationManager();
         m_inGame = true;
         m_lastReceived = Time.time;
         InvokeRepeating("SendHello", 0f, helloInterval);
@@ -310,8 +312,12 @@ public class LobbyClient : MonoBehaviour
 
     void OnUdpPacket(byte[] data)
     {
-        BinaryReader content;
-        switch (Messages.Read(data, out content))
+        BinaryReader content = new BinaryReader(new MemoryStream(data));
+        if (!m_delivery.ProcessSequenceNumber(content)) return;
+        m_delivery.ProcessAcks(content);
+        if (content.BaseStream.Position == data.Length) return;    // only the header
+
+        switch ((MsgType)content.ReadByte())
         {
             case MsgType.Welcome:
                 WelcomeDTO welcome = Serializer.ReadWelcomeDTO(content);
@@ -335,17 +341,17 @@ public class LobbyClient : MonoBehaviour
             CancelInvoke("SendHello");
             return;
         }
-        SendUdp(Messages.Hello(localId, m_token));
+        SendPacket(Messages.Hello(localId, m_token));
     }
 
     void SendPing()
     {
-        SendUdp(Messages.Ping(Time.realtimeSinceStartup, PingMs));
+        SendPacket(Messages.Ping(Time.realtimeSinceStartup, PingMs));
     }
 
     public void SendTransform(TransformDTO dto)
     {
-        SendUdp(Messages.Transform(dto));
+        SendPacket(Messages.Transform(dto));
     }
 
     public void SendShoot(ShootDTO dto)
@@ -367,16 +373,24 @@ public class LobbyClient : MonoBehaviour
         {
             if (Time.time >= m_shotCopies[i].time)
             {
-                SendUdp(m_shotCopies[i].data);
+                SendPacket(m_shotCopies[i].data);
                 m_shotCopies.RemoveAt(i);
             }
             else i++;
         }
     }
 
-    void SendUdp(byte[] data)
+    int SendPacket(byte[] bytes)
     {
-        if (m_udp != null) m_udp.Send(data, m_serverEndPoint);
+        if (m_udp == null) return -1;
+
+        MemoryStream stream = new MemoryStream();
+        BinaryWriter writer = new BinaryWriter(stream);
+        int sequence = m_delivery.WriteSequenceNumber(writer);
+        m_delivery.WritePendingAcks(writer);
+        writer.Write(bytes);
+        m_udp.Send(stream.ToArray(), m_serverEndPoint);
+        return sequence;
     }
 
     void QuitGame()
