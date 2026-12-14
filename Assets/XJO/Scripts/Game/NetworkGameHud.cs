@@ -8,7 +8,8 @@ public partial class NetworkGame
     const float RefAspect = 16f / 9f;
     const float RefFov = 60f;
 
-    int m_shownKills;
+    int m_lastKillerId = -1;
+    int m_lastVictimId = -1;
     float m_killMessageUntil;
 
     void ShowPlayerLabel(int id, bool show)
@@ -82,13 +83,8 @@ public partial class NetworkGame
             return;
         }
 
-        if (m_state.kills != m_shownKills)
-        {
-            m_shownKills = m_state.kills;
-            m_killMessageUntil = Time.time + killMessageTime;
-        }
-        bool showKill = Time.time < m_killMessageUntil && IsPlayer(m_state.lastKillerId) && IsPlayer(m_state.lastVictimId);
-        if (showKill) goalText.text = m_names[m_state.lastKillerId] + " got " + m_names[m_state.lastVictimId];
+        bool showKill = Time.time < m_killMessageUntil && IsPlayer(m_lastKillerId) && IsPlayer(m_lastVictimId);
+        if (showKill) goalText.text = m_names[m_lastKillerId] + " got " + m_names[m_lastVictimId];
         else goalText.text = "First to " + pointsToWin + " points wins";
 
         string score = "Round " + (m_state.round + 1) + "      ";
@@ -98,6 +94,13 @@ public partial class NetworkGame
         bool won = IsPlayer(m_state.winnerId);
         winPanel.SetActive(won);
         if (won) winText.text = m_names[m_state.winnerId] + " wins!";
+    }
+
+    void ShowKill(int killerId, int victimId)
+    {
+        m_lastKillerId = killerId;
+        m_lastVictimId = victimId;
+        m_killMessageUntil = Time.time + killMessageTime;
     }
 
     bool IsPlayer(int playerId)

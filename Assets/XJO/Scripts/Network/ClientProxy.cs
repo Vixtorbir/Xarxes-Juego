@@ -13,4 +13,5 @@ public class ClientProxy
     public DeliveryNotificationManager delivery = new DeliveryNotificationManager();
     public ReplicationManagerServer replication;
     public ReliableChannel eventsIn = new ReliableChannel(MsgType.Events);
+    public ReliableChannel eventsOut = new ReliableChannel(MsgType.Events);
 }

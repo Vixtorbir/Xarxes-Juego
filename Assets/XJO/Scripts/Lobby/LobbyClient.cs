@@ -33,6 +33,7 @@ public class LobbyClient : MonoBehaviour
     UdpChannel m_udp;
     DeliveryNotificationManager m_delivery;
     ReliableChannel m_eventsOut;
+    ReliableChannel m_eventsIn;
     IPAddress m_serverAddress;
     EndPoint m_serverEndPoint;
     readonly List<string> m_chat = new List<string>();
@@ -281,6 +282,7 @@ public class LobbyClient : MonoBehaviour
 
         m_delivery = new DeliveryNotificationManager();
         m_eventsOut = new ReliableChannel(MsgType.Events);
+        m_eventsIn = new ReliableChannel(MsgType.Events);
         m_delivery.onDeliverySuccess += m_eventsOut.HandleDeliverySuccess;
         m_delivery.onDeliveryFailure += m_eventsOut.HandleDeliveryFailure;
         m_inGame = true;
@@ -325,7 +327,15 @@ public class LobbyClient : MonoBehaviour
             case MsgType.Replication:
                 if (game != null) game.OnReplicationPacket(content);
                 break;
+            case MsgType.Events:
+                m_eventsIn.ReadPacket(content, OnServerEvent);
+                break;
         }
+    }
+
+    void OnServerEvent(byte[] message)
+    {
+        if (game != null) game.OnGameEvent(message);
     }
 
     void SendHello()

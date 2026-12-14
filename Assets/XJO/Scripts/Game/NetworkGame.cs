@@ -143,7 +143,6 @@ public partial class NetworkGame : MonoBehaviour
         else if (obj.type == NetObjectType.GameState)
         {
             m_state = (NetGameState)obj;
-            m_shownKills = m_state.kills;
         }
     }
 
@@ -352,6 +351,19 @@ public partial class NetworkGame : MonoBehaviour
 
         NetPlayer player = (NetPlayer)obj;
         if (!player.isLocal) player.history.Add(m_replicationClient.LastTick, player.networkPosition);
+    }
+
+    public void OnGameEvent(byte[] message)
+    {
+        BinaryReader content;
+        MsgType type = Messages.Read(message, out content);
+        if (type == MsgType.Hit) ShowHit(content.ReadInt32());
+        else if (type == MsgType.Kill) ShowKill(content.ReadInt32(), content.ReadInt32());
+    }
+
+    void ShowHit(int victimId)
+    {
+        if (m_players.ContainsKey(victimId)) m_players[victimId].Flash();
     }
 
     public void OnLeaveButton()

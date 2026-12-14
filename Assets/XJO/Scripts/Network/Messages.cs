@@ -27,6 +27,23 @@ public static class Messages
         return stream.ToArray();
     }
 
+    public static byte[] Hit(int victimId)
+    {
+        MemoryStream stream = new MemoryStream();
+        BinaryWriter writer = NewMessage(stream, MsgType.Hit);
+        writer.Write(victimId);
+        return stream.ToArray();
+    }
+
+    public static byte[] Kill(int killerId, int victimId)
+    {
+        MemoryStream stream = new MemoryStream();
+        BinaryWriter writer = NewMessage(stream, MsgType.Kill);
+        writer.Write(killerId);
+        writer.Write(victimId);
+        return stream.ToArray();
+    }
+
     public static byte[] Hello(int playerId, int token)
     {
         MemoryStream stream = new MemoryStream();

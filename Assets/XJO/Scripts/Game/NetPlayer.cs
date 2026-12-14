@@ -18,7 +18,6 @@ public class NetPlayer : NetObject
     public Material flashMaterial;
 
     Material m_normalMaterial;
-    int m_shownHealth = -1;
     float m_flashUntil;
 
     public override void Write(BinaryWriter writer)
@@ -53,9 +52,6 @@ public class NetPlayer : NetObject
 
     void Update()
     {
-        if (m_shownHealth >= 0 && health < m_shownHealth) Flash();
-        m_shownHealth = health;
-
         if (m_flashUntil > 0f && Time.time >= m_flashUntil)
         {
             GetComponent<Renderer>().sharedMaterial = m_normalMaterial;
@@ -63,7 +59,7 @@ public class NetPlayer : NetObject
         }
     }
 
-    void Flash()
+    public void Flash()
     {
         Renderer playerRenderer = GetComponent<Renderer>();
         if (m_flashUntil == 0f) m_normalMaterial = playerRenderer.sharedMaterial;

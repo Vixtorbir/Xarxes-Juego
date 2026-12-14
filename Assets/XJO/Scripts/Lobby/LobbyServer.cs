@@ -413,7 +413,12 @@ public class LobbyServer : MonoBehaviour
         welcome.objectId = objectId;
         SendPacket(Messages.Welcome(welcome), client);
 
-        if (newAddress) game.OnClientWelcomed(client);
+        if (newAddress)
+        {
+            client.delivery.onDeliverySuccess += client.eventsOut.HandleDeliverySuccess;
+            client.delivery.onDeliveryFailure += client.eventsOut.HandleDeliveryFailure;
+            game.OnClientWelcomed(client);
+        }
     }
 
     ClientProxy FindClient(int playerId, int token)
@@ -436,6 +441,12 @@ public class LobbyServer : MonoBehaviour
     {
         if (dto.playerId != client.playerId || game == null) return;
         game.OnShootRequest(dto);
+    }
+
+    public void SendEvents(ClientProxy client)
+    {
+        byte[] packet = client.eventsOut.WritePacket();
+        if (packet != null) client.eventsOut.OnSent(SendPacket(packet, client));
     }
 
     public int SendPacket(byte[] bytes, ClientProxy client)
