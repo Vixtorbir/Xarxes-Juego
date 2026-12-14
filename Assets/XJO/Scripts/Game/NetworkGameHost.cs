@@ -58,6 +58,14 @@ public partial class NetworkGame
         }
     }
 
+    public void OnChatRequest(int playerId, string text)
+    {
+        text = text.Trim();
+        if (!IsPlayer(playerId) || text == "") return;
+        if (text.Length > MaxChatLength) text = text.Substring(0, MaxChatLength);
+        SendGameEvent(Messages.Text(m_names[playerId] + ": " + text));
+    }
+
     void SendGameEvent(byte[] message)
     {
         OnGameEvent(message);

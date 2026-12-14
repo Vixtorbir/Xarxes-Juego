@@ -387,6 +387,7 @@ public class LobbyServer : MonoBehaviour
         BinaryReader content;
         MsgType type = Messages.Read(message, out content);
         if (type == MsgType.Shoot) OnShootReceived(client, Serializer.ReadShootDTO(content));
+        else if (type == MsgType.Text && game != null) game.OnChatRequest(client.playerId, content.ReadString());
     }
 
     void OnHello(int playerId, int token, EndPoint from, DeliveryNotificationManager delivery)

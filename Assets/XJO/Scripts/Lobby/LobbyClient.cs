@@ -363,6 +363,11 @@ public class LobbyClient : MonoBehaviour
         m_eventsOut.Send(Messages.Shoot(dto));
     }
 
+    public void SendChat(string text)
+    {
+        m_eventsOut.Send(Messages.Text(text));
+    }
+
     public void SendEvents()
     {
         byte[] packet = m_eventsOut.WritePacket();

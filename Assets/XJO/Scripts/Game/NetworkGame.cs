@@ -270,10 +270,13 @@ public partial class NetworkGame : MonoBehaviour
 
         Transform player = me.transform;
         Vector3 direction = Vector3.zero;
-        if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.z += 1f;
-        if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) direction.z -= 1f;
-        if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) direction.x += 1f;
-        if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) direction.x -= 1f;
+        if (!m_chatOpen)
+        {
+            if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.z += 1f;
+            if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) direction.z -= 1f;
+            if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) direction.x += 1f;
+            if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) direction.x -= 1f;
+        }
 
         if (direction != Vector3.zero)
         {
@@ -284,7 +287,7 @@ public partial class NetworkGame : MonoBehaviour
         if (player.position.y <= GroundY)
         {
             m_verticalSpeed = 0f;
-            if (keyboard.spaceKey.wasPressedThisFrame) m_verticalSpeed = jumpSpeed;
+            if (!m_chatOpen && keyboard.spaceKey.wasPressedThisFrame) m_verticalSpeed = jumpSpeed;
         }
         else
         {
@@ -304,7 +307,7 @@ public partial class NetworkGame : MonoBehaviour
         Mouse mouse = Mouse.current;
         bool overButton = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         bool pressed = (keyboard != null && keyboard.fKey.wasPressedThisFrame) || (mouse != null && mouse.leftButton.wasPressedThisFrame && !overButton);
-        if (!pressed || Time.time < m_nextShot) return;
+        if (!pressed || m_chatOpen || Time.time < m_nextShot) return;
         m_nextShot = Time.time + shootCooldown;
 
         Transform player = me.transform;
@@ -362,6 +365,7 @@ public partial class NetworkGame : MonoBehaviour
         MsgType type = Messages.Read(message, out content);
         if (type == MsgType.Hit) ShowHit(content.ReadInt32());
         else if (type == MsgType.Kill) ShowKill(content.ReadInt32(), content.ReadInt32());
+        else if (type == MsgType.Text) AddChatLine(content.ReadString());
     }
 
     void ShowHit(int victimId)
