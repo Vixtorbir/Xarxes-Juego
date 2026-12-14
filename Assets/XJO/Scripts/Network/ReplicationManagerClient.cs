@@ -58,6 +58,7 @@ public class ReplicationManagerClient
 
             obj.Read(reader);
             if (created) m_game.OnNetObjectCreated(obj);
+            m_game.OnNetObjectRead(obj);
         }
     }
 }
