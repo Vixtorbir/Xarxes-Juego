@@ -77,7 +77,6 @@ public partial class NetworkGame : MonoBehaviour
             m_server.game = this;
             m_names = m_server.gameNames;
             m_localId = 0;
-            m_replicationServer = new ReplicationManagerServer(m_linking);
             CreateWorld();
         }
         else if (m_client != null)

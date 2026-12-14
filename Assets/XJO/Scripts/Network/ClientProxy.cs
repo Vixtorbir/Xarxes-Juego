@@ -12,4 +12,5 @@ public class ClientProxy
     public int lastStateSequence;
     public int lastShotId;
     public DeliveryNotificationManager delivery = new DeliveryNotificationManager();
+    public ReplicationManagerServer replication;
 }
