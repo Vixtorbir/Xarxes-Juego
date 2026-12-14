@@ -48,13 +48,17 @@ public partial class NetworkGame
             if (client.replication == null) continue;
 
             foreach (int id in m_linking.Ids) client.replication.MarkUpdate(id);
-            foreach (byte[] packet in client.replication.WritePackets()) m_server.SendPacket(packet, client);
+            List<byte[]> packets = client.replication.WritePackets();
+            for (int i = 0; i < packets.Count; i++)
+                client.replication.OnSent(i, m_server.SendPacket(packets[i], client));
         }
     }
 
     public void OnClientWelcomed(ClientProxy client)
     {
         client.replication = new ReplicationManagerServer(m_linking);
+        client.delivery.onDeliverySuccess += client.replication.HandleDeliverySuccess;
+        client.delivery.onDeliveryFailure += client.replication.HandleDeliveryFailure;
         foreach (int id in m_linking.Ids) client.replication.MarkCreate(id);
     }
 
