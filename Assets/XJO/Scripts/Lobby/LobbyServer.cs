@@ -80,7 +80,8 @@ public class LobbyServer : MonoBehaviour
         {
             string address = client.udpAddress != null ? client.udpAddress.ToString() : "no Hello yet";
             NetDebugOverlay.SetLine("Client " + client.playerId, client.name + ", object " + client.objectId + ", " + address +
-                ", ping " + client.pingMs + " ms, silent " + (Time.time - client.lastSeen).ToString("0.0") + " s");
+                ", RTT " + Mathf.RoundToInt(client.delivery.rtt * 1000f) + " ms, loss " + Mathf.RoundToInt(client.delivery.Loss * 100f) +
+                " %, silent " + (Time.time - client.lastSeen).ToString("0.0") + " s");
         }
     }
 
@@ -370,10 +371,6 @@ public class LobbyServer : MonoBehaviour
 
         switch (type)
         {
-            case MsgType.Ping:
-                SendPacket(Messages.Pong(content.ReadSingle()), client);
-                client.pingMs = content.ReadInt32();
-                break;
             case MsgType.Transform:
                 OnTransformReceived(client, Serializer.ReadTransformDTO(content));
                 break;

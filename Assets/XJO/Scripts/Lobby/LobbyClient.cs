@@ -53,8 +53,6 @@ public class LobbyClient : MonoBehaviour
     public int localId;
     public NetworkGame game;
 
-    public int PingMs { get; private set; }
-
     public NetSim Sim
     {
         get
@@ -89,7 +87,8 @@ public class LobbyClient : MonoBehaviour
             m_delivery.ProcessTimedOutPackets();
             if (m_udp != null) m_udp.Update();
         }
-        if (m_inGame) NetDebugOverlay.SetLine("Me", userName + ", player " + localId + ", ping " + PingMs + " ms");
+        if (m_inGame) NetDebugOverlay.SetLine("Me", userName + ", player " + localId + ", RTT " + Mathf.RoundToInt(m_delivery.rtt * 1000f) +
+            " ms, loss " + Mathf.RoundToInt(m_delivery.Loss * 100f) + " %");
 
         if (m_inGame && Time.time - m_lastReceived > timeout)
         {
@@ -289,7 +288,6 @@ public class LobbyClient : MonoBehaviour
         m_inGame = true;
         m_lastReceived = Time.time;
         InvokeRepeating("SendHello", 0f, helloInterval);
-        InvokeRepeating("SendPing", 1f, 1f);
         Debug.Log("[CLIENT] Game started, my player is " + localId);
 
         DontDestroyOnLoad(gameObject);
@@ -326,9 +324,6 @@ public class LobbyClient : MonoBehaviour
                 m_welcomed = true;
                 Debug.Log("[CLIENT] Welcome from the host, my object is " + welcome.objectId);
                 break;
-            case MsgType.Pong:
-                PingMs = Mathf.RoundToInt((Time.realtimeSinceStartup - content.ReadSingle()) * 1000f);
-                break;
             case MsgType.Replication:
                 if (game != null) game.OnReplicationPacket(content);
                 break;
@@ -343,11 +338,6 @@ public class LobbyClient : MonoBehaviour
             return;
         }
         SendPacket(Messages.Hello(localId, m_token));
-    }
-
-    void SendPing()
-    {
-        SendPacket(Messages.Ping(Time.realtimeSinceStartup, PingMs));
     }
 
     public void SendTransform(TransformDTO dto)

@@ -9,7 +9,6 @@ public class ClientProxy
     public int objectId;
     public EndPoint udpAddress;
     public float lastSeen;
-    public int pingMs;
     public int lastStateSequence;
     public int lastShotId;
     public DeliveryNotificationManager delivery = new DeliveryNotificationManager();
