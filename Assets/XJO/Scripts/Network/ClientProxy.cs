@@ -10,7 +10,8 @@ public class ClientProxy
     public EndPoint udpAddress;
     public float lastSeen;
     public int lastStateSequence;
-    public int lastShotId;
     public DeliveryNotificationManager delivery = new DeliveryNotificationManager();
     public ReplicationManagerServer replication;
+    public ReliableChannel eventsIn = new ReliableChannel(MsgType.Events);
+    public ReliableChannel eventsOut = new ReliableChannel(MsgType.Events);
 }

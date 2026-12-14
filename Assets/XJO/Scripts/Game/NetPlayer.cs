@@ -4,6 +4,7 @@ using UnityEngine;
 public class NetPlayer : NetObject
 {
     const float FlashTime = 0.15f;
+    const float ShotFlashTime = 0.1f;
 
     public int playerId;
     public int health;
@@ -18,8 +19,10 @@ public class NetPlayer : NetObject
     public Material flashMaterial;
 
     Material m_normalMaterial;
-    int m_shownHealth = -1;
     float m_flashUntil;
+    Renderer m_nose;
+    Material m_noseMaterial;
+    float m_shotFlashUntil;
 
     public override void Write(BinaryWriter writer)
     {
@@ -53,17 +56,30 @@ public class NetPlayer : NetObject
 
     void Update()
     {
-        if (m_shownHealth >= 0 && health < m_shownHealth) Flash();
-        m_shownHealth = health;
-
         if (m_flashUntil > 0f && Time.time >= m_flashUntil)
         {
             GetComponent<Renderer>().sharedMaterial = m_normalMaterial;
             m_flashUntil = 0f;
         }
+        if (m_shotFlashUntil > 0f && Time.time >= m_shotFlashUntil)
+        {
+            m_nose.sharedMaterial = m_noseMaterial;
+            m_shotFlashUntil = 0f;
+        }
     }
 
-    void Flash()
+    public void ShowShot()
+    {
+        if (m_nose == null)
+        {
+            m_nose = transform.Find("Nose").GetComponent<Renderer>();
+            m_noseMaterial = m_nose.sharedMaterial;
+        }
+        m_nose.sharedMaterial = flashMaterial;
+        m_shotFlashUntil = Time.time + ShotFlashTime;
+    }
+
+    public void Flash()
     {
         Renderer playerRenderer = GetComponent<Renderer>();
         if (m_flashUntil == 0f) m_normalMaterial = playerRenderer.sharedMaterial;
@@ -94,6 +110,7 @@ public class NetPlayer : NetObject
     public void SendToSpawn(Vector3 position, Quaternion rotation)
     {
         respawns++;
+        history.Clear();
         if (!isLocal) Teleport(position, rotation);
     }
 }

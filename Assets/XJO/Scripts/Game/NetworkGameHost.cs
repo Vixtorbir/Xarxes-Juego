@@ -45,6 +45,7 @@ public partial class NetworkGame
     void Tick()
     {
         m_tick++;
+        foreach (NetPlayer player in m_players.Values) player.history.Add(m_tick, PlayerPosition(player));
         foreach (ClientProxy client in m_server.Clients)
         {
             if (client.replication == null) continue;
@@ -53,7 +54,23 @@ public partial class NetworkGame
             List<byte[]> packets = client.replication.WritePackets(m_tick);
             for (int i = 0; i < packets.Count; i++)
                 client.replication.OnSent(i, m_server.SendPacket(packets[i], client));
+            m_server.SendEvents(client);
         }
+    }
+
+    public void OnChatRequest(int playerId, string text)
+    {
+        text = text.Trim();
+        if (!IsPlayer(playerId) || text == "") return;
+        if (text.Length > MaxChatLength) text = text.Substring(0, MaxChatLength);
+        SendGameEvent(Messages.Text(m_names[playerId] + ": " + text));
+    }
+
+    void SendGameEvent(byte[] message)
+    {
+        OnGameEvent(message);
+        foreach (ClientProxy client in m_server.Clients)
+            if (client.replication != null) client.eventsOut.Send(message);
     }
 
     public void OnClientWelcomed(ClientProxy client)
@@ -108,8 +125,8 @@ public partial class NetworkGame
     public bool OnShootRequest(ShootDTO dto)
     {
         if (!m_players.ContainsKey(dto.playerId) || m_state.winnerId >= 0) return false;
-        if (m_lastShot.ContainsKey(dto.playerId) && Time.time - m_lastShot[dto.playerId] < shootCooldown * 0.8f) return false;
-        m_lastShot[dto.playerId] = Time.time;
+        if (m_lastShot.ContainsKey(dto.playerId) && dto.time - m_lastShot[dto.playerId] < shootCooldown * 0.8f) return false;
+        m_lastShot[dto.playerId] = dto.time;        // the shooter's clock, shots can arrive together after a loss
 
         Vector3 direction = new Vector3(dto.dirX, 0f, dto.dirZ).normalized;
         if (direction == Vector3.zero) return false;
@@ -118,6 +135,7 @@ public partial class NetworkGame
         bullet.ownerId = dto.playerId;
         bullet.direction = direction;
         bullet.timeLeft = bulletLifetime;
+        bullet.rewind = Mathf.Clamp(m_tick - dto.tick, 0f, Interpolation.MaxStates);
         bullet.transform.position = new Vector3(dto.x, dto.y + 0.3f, dto.z) + direction * 0.6f;
         OnNetObjectCreated(bullet);
         return true;
@@ -145,12 +163,20 @@ public partial class NetworkGame
         {
             if (player.playerId == bullet.ownerId) continue;
 
-            Vector3 offset = bullet.transform.position - PlayerPosition(player);
+            Vector3 offset = bullet.transform.position - TargetPosition(player, bullet);
             if (Mathf.Abs(offset.y) > 1.2f) continue;
             offset.y = 0f;
             if (offset.magnitude < hitRadius) return player;
         }
         return null;
+    }
+
+    Vector3 TargetPosition(NetPlayer player, NetBullet bullet)
+    {
+        if (!lagCompensation || player.history.Count == 0) return PlayerPosition(player);
+
+        float now = m_tick + m_sendTimer / sendInterval;
+        return player.history.At(now - bullet.rewind);  // where the shooter saw it
     }
 
     Vector3 PlayerPosition(NetPlayer player)
@@ -164,13 +190,12 @@ public partial class NetworkGame
         if (m_state.winnerId >= 0) return;
 
         target.health--;
+        SendGameEvent(Messages.Hit(target.playerId));
         if (target.health > 0) return;
 
         target.health = maxHealth;
         target.SendToSpawn(SpawnPosition(target.playerId), SpawnRotation(target.playerId));
-        m_state.kills++;
-        m_state.lastKillerId = shooterId;
-        m_state.lastVictimId = target.playerId;
+        SendGameEvent(Messages.Kill(shooterId, target.playerId));
 
         if (shooterId >= 0 && shooterId < m_state.points.Count) m_state.points[shooterId]++;
         Debug.Log("[GAME] " + m_names[shooterId] + " got " + m_names[target.playerId] + ", " + m_state.PointsOf(shooterId) + " points");

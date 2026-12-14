@@ -15,6 +15,7 @@ public partial class NetworkGame : MonoBehaviour
     public float sendInterval = 0.05f;
     public float smoothing = 15f;
     public bool interpolation = true;
+    public bool lagCompensation = true;
 
     public float shootCooldown = 0.4f;
     public float bulletSpeed = 15f;
@@ -66,7 +67,6 @@ public partial class NetworkGame : MonoBehaviour
     float m_sendTimer;
     float m_nextShot;
     int m_stateSequence;
-    int m_shotId;
     int m_appliedRespawns;
 
     void Start()
@@ -144,7 +144,6 @@ public partial class NetworkGame : MonoBehaviour
         else if (obj.type == NetObjectType.GameState)
         {
             m_state = (NetGameState)obj;
-            m_shownKills = m_state.kills;
         }
     }
 
@@ -229,7 +228,11 @@ public partial class NetworkGame : MonoBehaviour
         {
             m_sendTimer = 0f;
             if (m_server != null) Tick();
-            else SendLocalState(me);
+            else
+            {
+                SendLocalState(me);
+                m_client.SendEvents();
+            }
         }
     }
 
@@ -267,10 +270,13 @@ public partial class NetworkGame : MonoBehaviour
 
         Transform player = me.transform;
         Vector3 direction = Vector3.zero;
-        if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.z += 1f;
-        if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) direction.z -= 1f;
-        if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) direction.x += 1f;
-        if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) direction.x -= 1f;
+        if (!m_chatOpen)
+        {
+            if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.z += 1f;
+            if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) direction.z -= 1f;
+            if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) direction.x += 1f;
+            if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) direction.x -= 1f;
+        }
 
         if (direction != Vector3.zero)
         {
@@ -281,7 +287,7 @@ public partial class NetworkGame : MonoBehaviour
         if (player.position.y <= GroundY)
         {
             m_verticalSpeed = 0f;
-            if (keyboard.spaceKey.wasPressedThisFrame) m_verticalSpeed = jumpSpeed;
+            if (!m_chatOpen && keyboard.spaceKey.wasPressedThisFrame) m_verticalSpeed = jumpSpeed;
         }
         else
         {
@@ -301,19 +307,21 @@ public partial class NetworkGame : MonoBehaviour
         Mouse mouse = Mouse.current;
         bool overButton = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         bool pressed = (keyboard != null && keyboard.fKey.wasPressedThisFrame) || (mouse != null && mouse.leftButton.wasPressedThisFrame && !overButton);
-        if (!pressed || Time.time < m_nextShot) return;
+        if (!pressed || m_chatOpen || Time.time < m_nextShot) return;
         m_nextShot = Time.time + shootCooldown;
 
         Transform player = me.transform;
         ShootDTO dto = new ShootDTO();
         dto.playerId = m_localId;
-        dto.shotId = ++m_shotId;
+        dto.time = Time.time;
+        dto.tick = m_server != null ? m_tick : m_clock.ShownTick;     // the moment the shooter saw the others
         dto.x = player.position.x;
         dto.y = player.position.y;
         dto.z = player.position.z;
         dto.dirX = player.forward.x;
         dto.dirZ = player.forward.z;
 
+        me.ShowShot();
         if (m_server != null) OnShootRequest(dto);
         else m_client.SendShoot(dto);
     }
@@ -349,6 +357,20 @@ public partial class NetworkGame : MonoBehaviour
 
         NetPlayer player = (NetPlayer)obj;
         if (!player.isLocal) player.history.Add(m_replicationClient.LastTick, player.networkPosition);
+    }
+
+    public void OnGameEvent(byte[] message)
+    {
+        BinaryReader content;
+        MsgType type = Messages.Read(message, out content);
+        if (type == MsgType.Hit) ShowHit(content.ReadInt32());
+        else if (type == MsgType.Kill) ShowKill(content.ReadInt32(), content.ReadInt32());
+        else if (type == MsgType.Text) AddChatLine(content.ReadString());
+    }
+
+    void ShowHit(int victimId)
+    {
+        if (m_players.ContainsKey(victimId)) m_players[victimId].Flash();
     }
 
     public void OnLeaveButton()

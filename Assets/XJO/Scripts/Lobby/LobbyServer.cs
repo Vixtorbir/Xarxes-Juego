@@ -376,10 +376,18 @@ public class LobbyServer : MonoBehaviour
             case MsgType.Transform:
                 OnTransformReceived(client, Serializer.ReadTransformDTO(content));
                 break;
-            case MsgType.Shoot:
-                OnShootReceived(client, Serializer.ReadShootDTO(content));
+            case MsgType.Events:
+                client.eventsIn.ReadPacket(content, message => OnClientEvent(client, message));
                 break;
         }
+    }
+
+    void OnClientEvent(ClientProxy client, byte[] message)
+    {
+        BinaryReader content;
+        MsgType type = Messages.Read(message, out content);
+        if (type == MsgType.Shoot) OnShootReceived(client, Serializer.ReadShootDTO(content));
+        else if (type == MsgType.Text && game != null) game.OnChatRequest(client.playerId, content.ReadString());
     }
 
     void OnHello(int playerId, int token, EndPoint from, DeliveryNotificationManager delivery)
@@ -406,7 +414,12 @@ public class LobbyServer : MonoBehaviour
         welcome.objectId = objectId;
         SendPacket(Messages.Welcome(welcome), client);
 
-        if (newAddress) game.OnClientWelcomed(client);
+        if (newAddress)
+        {
+            client.delivery.onDeliverySuccess += client.eventsOut.HandleDeliverySuccess;
+            client.delivery.onDeliveryFailure += client.eventsOut.HandleDeliveryFailure;
+            game.OnClientWelcomed(client);
+        }
     }
 
     ClientProxy FindClient(int playerId, int token)
@@ -427,9 +440,14 @@ public class LobbyServer : MonoBehaviour
 
     void OnShootReceived(ClientProxy client, ShootDTO dto)
     {
-        if (dto.playerId != client.playerId || dto.shotId <= client.lastShotId || game == null) return;
-        client.lastShotId = dto.shotId;
+        if (dto.playerId != client.playerId || game == null) return;
         game.OnShootRequest(dto);
+    }
+
+    public void SendEvents(ClientProxy client)
+    {
+        byte[] packet = client.eventsOut.WritePacket();
+        if (packet != null) client.eventsOut.OnSent(SendPacket(packet, client));
     }
 
     public int SendPacket(byte[] bytes, ClientProxy client)

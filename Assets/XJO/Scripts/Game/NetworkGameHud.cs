@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -8,8 +9,70 @@ public partial class NetworkGame
     const float RefAspect = 16f / 9f;
     const float RefFov = 60f;
 
-    int m_shownKills;
+    const int MaxChatLines = 6;
+    const int MaxChatLength = 80;
+    const float ChatLineTime = 8f;
+    const float ChatBottom = 70f;
+    const float ChatLineHeight = 24f;
+
+    int m_lastKillerId = -1;
+    int m_lastVictimId = -1;
     float m_killMessageUntil;
+
+    readonly List<(string line, float until)> m_chat = new List<(string, float)>();
+    bool m_chatOpen;
+    string m_chatInput = "";
+
+    void OnGUI()
+    {
+        if (m_names == null) return;
+
+        Event e = Event.current;
+        if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter))
+        {
+            if (m_chatOpen) SendChat();
+            m_chatOpen = !m_chatOpen;
+            e.Use();
+        }
+        else if (m_chatOpen && e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+        {
+            m_chatOpen = false;
+            e.Use();
+        }
+
+        GUIStyle style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleLeft };
+        float y = Screen.height - ChatBottom;
+        for (int i = m_chat.Count - 1; i >= 0; i--)
+        {
+            if (!m_chatOpen && Time.time > m_chat[i].until) continue;
+            y -= ChatLineHeight;
+            float width = style.CalcSize(new GUIContent(m_chat[i].line)).x;
+            GUI.Label(new Rect(10, y, width, ChatLineHeight - 2), m_chat[i].line, style);
+        }
+
+        if (m_chatOpen)
+        {
+            GUI.SetNextControlName("Chat");
+            m_chatInput = GUI.TextField(new Rect(10, Screen.height - ChatBottom + 2, 420, ChatLineHeight), m_chatInput, MaxChatLength);
+            GUI.FocusControl("Chat");
+        }
+    }
+
+    void SendChat()
+    {
+        string text = m_chatInput.Trim();
+        m_chatInput = "";
+        if (text == "") return;
+
+        if (m_server != null) OnChatRequest(m_localId, text);
+        else m_client.SendChat(text);
+    }
+
+    void AddChatLine(string line)
+    {
+        m_chat.Add((line, Time.time + ChatLineTime));
+        if (m_chat.Count > MaxChatLines) m_chat.RemoveAt(0);
+    }
 
     void ShowPlayerLabel(int id, bool show)
     {
@@ -53,6 +116,7 @@ public partial class NetworkGame
         foreach (NetBullet bullet in m_bullets) NetDebugOverlay.Label(bullet.gameObject, bullet.id.ToString());
         foreach (NetPickup pickup in m_pickups) NetDebugOverlay.Label(pickup.gameObject, pickup.id.ToString());
 
+        if (m_server != null) NetDebugOverlay.SetLine("Lag compensation", lagCompensation ? "on" : "off");
         if (m_client != null)
             NetDebugOverlay.SetLine("Interpolation", (interpolation ? "on" : "off") + ", drawing " +
                 (m_clock.newestTick - m_clock.ShownTick).ToString("0.0") + " ticks behind the newest state");
@@ -82,13 +146,8 @@ public partial class NetworkGame
             return;
         }
 
-        if (m_state.kills != m_shownKills)
-        {
-            m_shownKills = m_state.kills;
-            m_killMessageUntil = Time.time + killMessageTime;
-        }
-        bool showKill = Time.time < m_killMessageUntil && IsPlayer(m_state.lastKillerId) && IsPlayer(m_state.lastVictimId);
-        if (showKill) goalText.text = m_names[m_state.lastKillerId] + " got " + m_names[m_state.lastVictimId];
+        bool showKill = Time.time < m_killMessageUntil && IsPlayer(m_lastKillerId) && IsPlayer(m_lastVictimId);
+        if (showKill) goalText.text = m_names[m_lastKillerId] + " got " + m_names[m_lastVictimId];
         else goalText.text = "First to " + pointsToWin + " points wins";
 
         string score = "Round " + (m_state.round + 1) + "      ";
@@ -98,6 +157,13 @@ public partial class NetworkGame
         bool won = IsPlayer(m_state.winnerId);
         winPanel.SetActive(won);
         if (won) winText.text = m_names[m_state.winnerId] + " wins!";
+    }
+
+    void ShowKill(int killerId, int victimId)
+    {
+        m_lastKillerId = killerId;
+        m_lastVictimId = victimId;
+        m_killMessageUntil = Time.time + killMessageTime;
     }
 
     bool IsPlayer(int playerId)

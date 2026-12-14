@@ -9,6 +9,7 @@ public class NetBullet : NetObject
     public Vector3 direction;
     public float speed;
     public float timeLeft;
+    public float rewind;                            // host only, how many ticks in the past its shooter saw the others
 
     bool m_placed;
 

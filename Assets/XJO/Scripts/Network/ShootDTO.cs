@@ -4,7 +4,8 @@ using System;
 public struct ShootDTO
 {
     public int playerId;
-    public int shotId;
+    public float time;
+    public float tick;
     public float x;
     public float y;
     public float z;
