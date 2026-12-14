@@ -68,6 +68,7 @@ public class LobbyServer : MonoBehaviour
         AcceptClients();
         ReceiveTcp();
         ReceiveUdp();
+        foreach (ClientProxy client in m_clients) client.delivery.ProcessTimedOutPackets();
         m_udp.Update();
         if (m_inGame) ShowClientsInOverlay();
     }
@@ -79,7 +80,8 @@ public class LobbyServer : MonoBehaviour
         {
             string address = client.udpAddress != null ? client.udpAddress.ToString() : "no Hello yet";
             NetDebugOverlay.SetLine("Client " + client.playerId, client.name + ", object " + client.objectId + ", " + address +
-                ", ping " + client.pingMs + " ms, silent " + (Time.time - client.lastSeen).ToString("0.0") + " s");
+                ", RTT " + Mathf.RoundToInt(client.delivery.rtt * 1000f) + " ms, loss " + Mathf.RoundToInt(client.delivery.Loss * 100f) +
+                " %, silent " + (Time.time - client.lastSeen).ToString("0.0") + " s");
         }
     }
 
@@ -349,25 +351,26 @@ public class LobbyServer : MonoBehaviour
 
     void OnUdpPacket(byte[] data, EndPoint from)
     {
-        BinaryReader content;
-        MsgType type = Messages.Read(data, out content);
+        ClientProxy client;
+        bool known = m_clientsByAddress.TryGetValue(from, out client);
+        if (known) client.lastSeen = Time.time;
 
+        BinaryReader content = new BinaryReader(new MemoryStream(data));
+        DeliveryNotificationManager delivery = known ? client.delivery : new DeliveryNotificationManager();
+        if (!delivery.ProcessSequenceNumber(content)) return;
+        delivery.ProcessAcks(content);
+        if (content.BaseStream.Position == data.Length) return;    // only the header
+
+        MsgType type = (MsgType)content.ReadByte();
         if (type == MsgType.Hello)
         {
-            OnHello(content.ReadInt32(), content.ReadInt32(), from);
+            OnHello(content.ReadInt32(), content.ReadInt32(), from, delivery);
             return;
         }
-
-        ClientProxy client;
-        if (!m_clientsByAddress.TryGetValue(from, out client)) return;
-        client.lastSeen = Time.time;
+        if (!known) return;
 
         switch (type)
         {
-            case MsgType.Ping:
-                m_udp.Send(Messages.Pong(content.ReadSingle()), from);
-                client.pingMs = content.ReadInt32();
-                break;
             case MsgType.Transform:
                 OnTransformReceived(client, Serializer.ReadTransformDTO(content));
                 break;
@@ -377,7 +380,7 @@ public class LobbyServer : MonoBehaviour
         }
     }
 
-    void OnHello(int playerId, int token, EndPoint from)
+    void OnHello(int playerId, int token, EndPoint from, DeliveryNotificationManager delivery)
     {
         if (!m_inGame || game == null) return;
         ClientProxy client = FindClient(playerId, token);
@@ -393,12 +396,13 @@ public class LobbyServer : MonoBehaviour
         client.udpAddress = from;
         client.objectId = objectId;
         client.lastSeen = Time.time;
+        client.delivery = delivery;
         m_clientsByAddress[from] = client;
 
         WelcomeDTO welcome = new WelcomeDTO();
         welcome.playerId = playerId;
         welcome.objectId = objectId;
-        m_udp.Send(Messages.Welcome(welcome), from);
+        SendPacket(Messages.Welcome(welcome), client);
 
         if (newAddress) game.OnClientWelcomed();
     }
@@ -429,7 +433,18 @@ public class LobbyServer : MonoBehaviour
     public void SendReplication(byte[] packet)
     {
         foreach (ClientProxy client in m_clients)
-            if (client.udpAddress != null) m_udp.Send(packet, client.udpAddress);
+            if (client.udpAddress != null) SendPacket(packet, client);
+    }
+
+    public int SendPacket(byte[] bytes, ClientProxy client)
+    {
+        MemoryStream stream = new MemoryStream();
+        BinaryWriter writer = new BinaryWriter(stream);
+        int sequence = client.delivery.WriteSequenceNumber(writer);
+        client.delivery.WritePendingAcks(writer);
+        writer.Write(bytes);
+        m_udp.Send(stream.ToArray(), client.udpAddress);
+        return sequence;
     }
 
     void CheckTimeouts()

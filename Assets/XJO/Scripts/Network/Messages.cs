@@ -44,23 +44,6 @@ public static class Messages
         return stream.ToArray();
     }
 
-    public static byte[] Ping(float time, int lastPingMs)
-    {
-        MemoryStream stream = new MemoryStream();
-        BinaryWriter writer = NewMessage(stream, MsgType.Ping);
-        writer.Write(time);
-        writer.Write(lastPingMs);
-        return stream.ToArray();
-    }
-
-    public static byte[] Pong(float time)
-    {
-        MemoryStream stream = new MemoryStream();
-        BinaryWriter writer = NewMessage(stream, MsgType.Pong);
-        writer.Write(time);
-        return stream.ToArray();
-    }
-
     static BinaryWriter NewMessage(MemoryStream stream, MsgType type)
     {
         BinaryWriter writer = new BinaryWriter(stream);

@@ -308,7 +308,11 @@ public partial class NetworkGame : MonoBehaviour
 
     void SendLocalState(NetPlayer me)
     {
-        if (me == null) return;
+        if (me == null)
+        {
+            m_client.SendEmpty();
+            return;
+        }
 
         TransformDTO dto = new TransformDTO();
         dto.objectId = me.id;

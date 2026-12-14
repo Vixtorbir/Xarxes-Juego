@@ -35,6 +35,7 @@ public class LobbyClient : MonoBehaviour
 
     TcpLink m_link;
     UdpChannel m_udp;
+    DeliveryNotificationManager m_delivery;
     IPAddress m_serverAddress;
     EndPoint m_serverEndPoint;
     readonly List<string> m_chat = new List<string>();
@@ -51,8 +52,6 @@ public class LobbyClient : MonoBehaviour
     public List<string> gameNames = new List<string>();
     public int localId;
     public NetworkGame game;
-
-    public int PingMs { get; private set; }
 
     public NetSim Sim
     {
@@ -85,9 +84,11 @@ public class LobbyClient : MonoBehaviour
         {
             ReceiveUdp();
             SendShotCopies();
+            m_delivery.ProcessTimedOutPackets();
             if (m_udp != null) m_udp.Update();
         }
-        if (m_inGame) NetDebugOverlay.SetLine("Me", userName + ", player " + localId + ", ping " + PingMs + " ms");
+        if (m_inGame) NetDebugOverlay.SetLine("Me", userName + ", player " + localId + ", RTT " + Mathf.RoundToInt(m_delivery.rtt * 1000f) +
+            " ms, loss " + Mathf.RoundToInt(m_delivery.Loss * 100f) + " %");
 
         if (m_inGame && Time.time - m_lastReceived > timeout)
         {
@@ -283,10 +284,10 @@ public class LobbyClient : MonoBehaviour
             return;
         }
 
+        m_delivery = new DeliveryNotificationManager();
         m_inGame = true;
         m_lastReceived = Time.time;
         InvokeRepeating("SendHello", 0f, helloInterval);
-        InvokeRepeating("SendPing", 1f, 1f);
         Debug.Log("[CLIENT] Game started, my player is " + localId);
 
         DontDestroyOnLoad(gameObject);
@@ -310,17 +311,18 @@ public class LobbyClient : MonoBehaviour
 
     void OnUdpPacket(byte[] data)
     {
-        BinaryReader content;
-        switch (Messages.Read(data, out content))
+        BinaryReader content = new BinaryReader(new MemoryStream(data));
+        if (!m_delivery.ProcessSequenceNumber(content)) return;
+        m_delivery.ProcessAcks(content);
+        if (content.BaseStream.Position == data.Length) return;    // only the header
+
+        switch ((MsgType)content.ReadByte())
         {
             case MsgType.Welcome:
                 WelcomeDTO welcome = Serializer.ReadWelcomeDTO(content);
                 if (m_welcomed) break;
                 m_welcomed = true;
                 Debug.Log("[CLIENT] Welcome from the host, my object is " + welcome.objectId);
-                break;
-            case MsgType.Pong:
-                PingMs = Mathf.RoundToInt((Time.realtimeSinceStartup - content.ReadSingle()) * 1000f);
                 break;
             case MsgType.Replication:
                 if (game != null) game.OnReplicationPacket(content);
@@ -335,17 +337,17 @@ public class LobbyClient : MonoBehaviour
             CancelInvoke("SendHello");
             return;
         }
-        SendUdp(Messages.Hello(localId, m_token));
-    }
-
-    void SendPing()
-    {
-        SendUdp(Messages.Ping(Time.realtimeSinceStartup, PingMs));
+        SendPacket(Messages.Hello(localId, m_token));
     }
 
     public void SendTransform(TransformDTO dto)
     {
-        SendUdp(Messages.Transform(dto));
+        SendPacket(Messages.Transform(dto));
+    }
+
+    public void SendEmpty()
+    {
+        SendPacket(new byte[0]);
     }
 
     public void SendShoot(ShootDTO dto)
@@ -367,16 +369,24 @@ public class LobbyClient : MonoBehaviour
         {
             if (Time.time >= m_shotCopies[i].time)
             {
-                SendUdp(m_shotCopies[i].data);
+                SendPacket(m_shotCopies[i].data);
                 m_shotCopies.RemoveAt(i);
             }
             else i++;
         }
     }
 
-    void SendUdp(byte[] data)
+    int SendPacket(byte[] bytes)
     {
-        if (m_udp != null) m_udp.Send(data, m_serverEndPoint);
+        if (m_udp == null) return -1;
+
+        MemoryStream stream = new MemoryStream();
+        BinaryWriter writer = new BinaryWriter(stream);
+        int sequence = m_delivery.WriteSequenceNumber(writer);
+        m_delivery.WritePendingAcks(writer);
+        writer.Write(bytes);
+        m_udp.Send(stream.ToArray(), m_serverEndPoint);
+        return sequence;
     }
 
     void QuitGame()
