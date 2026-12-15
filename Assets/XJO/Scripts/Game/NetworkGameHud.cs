@@ -56,6 +56,25 @@ public partial class NetworkGame
             m_chatInput = GUI.TextField(new Rect(10, Screen.height - ChatBottom + 2, 420, ChatLineHeight), m_chatInput, MaxChatLength);
             GUI.FocusControl("Chat");
         }
+
+        if (e.type == EventType.Repaint) DrawCrosshair(e.mousePosition);
+    }
+
+    void DrawCrosshair(Vector2 p)
+    {
+        DrawCross(p, 4f, 11f, 3f, Color.black);     // a dark outline, seen on the light floor
+        DrawCross(p, 2f, 9f, 4f, Color.white);
+        GUI.color = Color.white;
+    }
+
+    void DrawCross(Vector2 p, float thickness, float length, float gap, Color color)
+    {
+        GUI.color = color;
+        float half = thickness * 0.5f;
+        GUI.DrawTexture(new Rect(p.x - gap - length, p.y - half, length, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(p.x + gap, p.y - half, length, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(p.x - half, p.y - gap - length, thickness, length), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(p.x - half, p.y + gap, thickness, length), Texture2D.whiteTexture);
     }
 
     void SendChat()

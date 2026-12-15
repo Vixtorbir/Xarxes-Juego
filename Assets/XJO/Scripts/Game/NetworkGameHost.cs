@@ -49,7 +49,7 @@ public partial class NetworkGame
     {
         m_tick++;
         ApplyInputs();
-        foreach (NetPlayer player in m_players.Values) player.history.Add(m_tick, player.networkPosition);
+        foreach (NetPlayer player in m_players.Values) player.history.Add(m_tick, player.networkPosition, player.networkRotation);
         foreach (ClientProxy client in m_server.Clients)
         {
             if (client.replication == null) continue;
