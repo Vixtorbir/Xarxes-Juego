@@ -4,7 +4,7 @@ public static class Movement
 {
     public const float Speed = 6f;
     public const float Tick = 0.05f;
-    public const float ArenaSize = 9f;
+    public const float ArenaSize = 25f;
 
     public static Vector3 Move(Vector3 position, PlayerInput input)
     {

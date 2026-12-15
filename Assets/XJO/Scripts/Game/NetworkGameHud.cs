@@ -9,6 +9,9 @@ public partial class NetworkGame
     const float RefAspect = 16f / 9f;
     const float RefFov = 60f;
 
+    const float CameraSmoothing = 10f;
+    static readonly Vector3 CameraOffset = new Vector3(0f, 16f, -13f);    // above and behind your player
+
     const int MaxChatLines = 6;
     const int MaxChatLength = 80;
     const float ChatLineTime = 8f;
@@ -99,8 +102,20 @@ public partial class NetworkGame
         healthBars[id].gameObject.SetActive(show);
     }
 
+    void FollowCamera()
+    {
+        if (!m_players.ContainsKey(m_localId)) return;
+
+        Transform cam = Camera.main.transform;
+        Vector3 target = m_players[m_localId].transform.position + CameraOffset;
+        if (Vector3.Distance(cam.position, target) > 15f) cam.position = target;     // the start or a respawn
+        else cam.position = Vector3.Lerp(cam.position, target, CameraSmoothing * Time.deltaTime);
+        cam.rotation = Quaternion.LookRotation(-CameraOffset);
+    }
+
     void LateUpdate()
     {
+        FollowCamera();
         foreach (int id in m_players.Keys)
         {
             NetPlayer player = m_players[id];
