@@ -1,6 +1,6 @@
 # XJO - Project Deliverable: Final
 
-Multiplayer arena shooter made for Xarxes per a Jocs Online. The players meet in a lobby over TCP, the host presses Start, and the game runs over UDP. The host owns the world and replicates it to the clients. In this deliverable every UDP packet is acknowledged, what must arrive always arrives (Lab 8), and the game hides the latency with prediction, reconciliation, interpolation and lag compensation (Lab 9).
+Multiplayer arena shooter made for Xarxes per a Jocs Online. The players meet in a lobby over TCP, the host presses Start, and the game runs over UDP. The host owns the world and replicates it to the clients. In this deliverable every UDP packet is acknowledged, what must arrive always arrives (Lab 8), and the game hides the latency with prediction, reconciliation, interpolation and lag compensation (Lab 9). It is a top-down shooter: you move with the keys, aim with the mouse and hide behind the cover of a 50 x 50 map.
 
 **Group:** Víctor Cárdenas Hormigo, Marc Amo Mateu, Noa Pont, Pau González
 
@@ -17,9 +17,9 @@ Multiplayer arena shooter made for Xarxes per a Jocs Online. The players meet in
 
 To play on one PC, open the exe several times and join with `127.0.0.1`. The first time, allow the exe through the Windows firewall, or the other PCs will not reach the host.
 
-**Controls:** WASD / arrows to move, F / left click to shoot, Enter to chat, F1 for the network overlay.
+**Controls:** WASD / arrows to move, the mouse to aim, left click / F to shoot towards the crosshair, Enter to chat, F1 for the network overlay. The camera follows your player.
 
-**Rules:** each player has 3 health. The last hit gives the shooter a point and sends the target back to its spawn. Green pickups give 1 health back. The first to 3 points wins the round, and a new round starts 4 s later. The host's **End game** closes the game for everybody, a client's **Leave** only for that player.
+**Rules:** crates, barrels, fences, rocks and trees stop players and bullets: use them as cover. Each player has 3 health. The last hit gives the shooter a point and sends the target back to its spawn. Green pickups give 1 health back. The first to 3 points wins the round, and a new round starts 4 s later. The host's **End game** closes the game for everybody, a client's **Leave** only for that player.
 
 **Command line options:**
 
@@ -49,7 +49,20 @@ Open the repository folder with Unity 6000.3.16f1, or import `ProjectDeliverable
 | `S_Create` / `S_Join` | Lobby and chat over TCP, host and client |
 | `S_Game` | The game over UDP |
 
-The lobby object (`LobbyServer` / `LobbyClient`) stays alive with `DontDestroyOnLoad`, so the game uses the same sockets. The materials use our shader `XJO/SimpleLit`, so the game looks the same in URP and Built-in.
+The lobby object (`LobbyServer` / `LobbyClient`) stays alive with `DontDestroyOnLoad`, so the game uses the same sockets. The materials use our shader `XJO/SimpleLit` (a color and an optional texture, with a fixed light), so the game looks the same in URP and Built-in.
+
+The models of the map and the gun are from Kenney's [Survival Kit](https://kenney.nl/assets/survival-kit) and [Blaster Kit](https://kenney.nl/assets/blaster-kit), in `Assets/XJO/Models/Kenney`. They are CC0 (public domain), and each folder keeps its `License.txt`.
+
+## The map
+
+- **50 x 50 units** (`Movement.ArenaSize` 25), with walls 2.5 units high around it. The walls and `Movement.Move` keep the players inside.
+- **The cover is the `Arena` prefab** (`Assets/XJO/Prefabs/Map`), placed in `S_Game`: 81 crates, barrels, fences, metal walls, rocks, trees and logs, plus some grass. The same quarter is repeated 4 times, turned 90 degrees each time, so every spawn has the same cover. Each piece is a prefab of `Prefabs/Map` and can be moved by hand.
+- **8 spawn points** (the corners and the middle of each side, facing the centre) and **16 pickup points**, with up to 4 pickups at once. In a game of 2, the players start in opposite corners.
+- **The camera follows your player** from above and a little behind.
+- **Cover in the movement.** Each piece has a `BoxCollider` and an `Obstacle`. At the start, `Movement.SetObstacles` keeps all the boxes, sorted by position, so the list is the same on every PC. `Movement.Move` moves the player (a circle of radius 0.5) one axis at a time and pushes it out of any box, so it stops at a wall and slides along it. No physics.
+- **The prediction knows the cover**, because the host and the clients run the same `Movement.Move`. Walking into a wall causes no correction: in a 40 s test with bots on this map, with 100 ms latency, 30 ms jitter and 10 % loss, there was none.
+- **Bullets stop at the cover.** The host destroys a bullet that enters a box, before checking the hits, and the clients hide it at once. The cover never moves, so the lag compensation does not rewind it.
+- **Aiming.** Your player turns towards the point of the floor under the mouse, and a crosshair replaces the cursor. The keys move it in fixed screen directions, so you can walk one way and shoot another. No message changed: the facing was already in `PlayerInput` and the shot already carried its direction.
 
 ## Network
 
@@ -126,14 +139,15 @@ Every UDP packet starts with the ack header, then the message:
 | Other players | Interpolation, 2 ticks behind | Their inputs are unknown; drawing them in the past is smooth with loss and jitter |
 | Bullets | Simulated on every client, corrected if more than 1 unit off | They fly straight at a known speed |
 | Pickups, game state | Nothing | They do not move |
+| Cover | Nothing on the network: it is in the scene, and `Movement.Move` uses it on every PC | It never moves |
 | Shots | Lag compensation and a tell | You aim where you see the others, in the past |
 
 - **Inputs, not positions.** Each client sends one numbered input per tick. The host applies each one once, in order, with `Movement.Move`, the same function the client uses (fixed step, no physics). It applies one per tick, two if more than 3 are waiting, so jitter does not move players in bursts.
 - **Prediction.** The client applies its input at once (`PredictedPlayer`) and keeps it as pending.
 - **Reconciliation.** Each state of your player carries the last input the host applied. The client starts from the host's position and applies the pending inputs again. Your player is drawn between the last two predicted ticks.
-- **Interpolation.** Each remote player keeps its last second of states with their tick. `RenderClock` draws them 2 ticks behind the newest state. A respawn clears the states, so nobody slides across the arena.
+- **Interpolation.** Each remote player keeps its last second of states (position and facing) with their tick. `RenderClock` draws them 2 ticks behind the newest state. A respawn clears the states, so nobody slides across the arena.
 - **Lag compensation.** Each shot carries the tick the shooter was drawing. The host keeps the last second of every player's positions, and each bullet checks its hits against the targets rewound to that tick (our bullets fly, so the rewind is per bullet).
-- **Tell.** The nose of your player flashes when you shoot. Hits and kills come back as events.
+- **Tell.** The gun of your player flashes when you shoot. Hits and kills come back as events.
 - **Shots are requests.** The host checks the cooldown (with the shooter's clock), that the round is not over and that the shot starts near the shooter.
 
 ## How the important messages arrive
@@ -201,9 +215,10 @@ With 100 ms latency, 30 ms jitter and 10 % loss, turning one technique off:
 - After a long freeze the host applies two inputs per tick for a moment, so that player moves faster on the other screens. A modified client could abuse it, and could also fake the shot cooldown (it uses the shooter's clock).
 - Packets out of order are dropped, so the overlay loss reads higher than the simulator.
 - A small correction at the end of a round, and a one-tick step when the host corrects your player.
-- The rotation of the other players is not interpolated, it only turns smoothly towards the newest value.
 - An event that arrives while a client is still loading the game scene is lost (a flash, a kill message or a chat line). Health and points are always right.
-- Your own bullet appears a round trip late, because the host creates it. The nose flash shows the shot at once.
+- Your own bullet appears a round trip late, because the host creates it. The gun flash shows the shot at once.
+- The cover is flat: seen from above every piece is a box, so a low crate stops a bullet like a wall, and a tree only blocks with its trunk.
+- The test bots do not walk around the cover and only shoot at players closer than 6 units. The results of [Tests with a bad network](#tests-with-a-bad-network) were measured on the first arena (18 x 18, no cover). On the new map (a host and two bots, 40 s, 100 ms latency, 30 ms jitter, 10 % loss) there was still no correction and your player reacted in 17 ms, but the wrong-speed frames rose to about 12 %, probably because a bot that walks into the cover stops or slides, and the test counts that as a wrong speed.
 - The whole world is sent every tick, even objects that did not change.
 - Nobody can join a game that has started.
 
@@ -217,7 +232,11 @@ With 100 ms latency, 30 ms jitter and 10 % loss, turning one technique off:
 - Chat in the game.
 - A real 20 ticks per second (before, the timer lost the leftover time).
 - Test mode with bots.
-- New files: `DeliveryNotificationManager`, `ReliableChannel`, `PlayerInput`, `Interpolation`, `Movement`, `PredictedPlayer`, `NetworkGameTest`. `TransformDTO` is gone.
+- Aim with the mouse, with a crosshair, and the facing of the others interpolated.
+- A 50 x 50 map with cover from the Kenney kits, higher walls, 8 spawns, 16 pickup points and a camera that follows your player.
+- Cover in `Movement.Move` on every PC, and bullets that stop at the cover.
+- A gun for the players instead of the nose, which flashes when you shoot.
+- New files: `DeliveryNotificationManager`, `ReliableChannel`, `PlayerInput`, `Interpolation`, `Movement`, `PredictedPlayer`, `NetworkGameTest`, `Obstacle`, the prefabs of `Prefabs/Map` (with `Arena`) and the models of `Models/Kenney`. `TransformDTO` is gone.
 
 ## Who did what
 
