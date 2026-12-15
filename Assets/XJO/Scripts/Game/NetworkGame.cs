@@ -71,6 +71,7 @@ public partial class NetworkGame : MonoBehaviour
     {
         m_server = FindAnyObjectByType<LobbyServer>();
         m_client = FindAnyObjectByType<LobbyClient>();
+        Movement.SetObstacles(FindObjectsByType<Obstacle>(FindObjectsSortMode.None));
 
         if (m_server != null)
         {

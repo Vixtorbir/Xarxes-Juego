@@ -1934,6 +1934,7 @@ GameObject:
   - component: {fileID: 772086403}
   - component: {fileID: 772086402}
   - component: {fileID: 772086401}
+  - component: {fileID: 772086405}
   m_Layer: 0
   m_Name: Wall N
   m_TagString: Untagged
@@ -2028,12 +2029,24 @@ Transform:
   m_GameObject: {fileID: 772086400}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.5, z: 26}
-  m_LocalScale: {x: 52.5, y: 1, z: 0.5}
+  m_LocalPosition: {x: 0, y: 1.25, z: 26}
+  m_LocalScale: {x: 52.5, y: 2.5, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &772086405
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 772086400}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21635f21362cabf4ca69c1fbfe301eab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Obstacle
 --- !u!1 &814024428
 GameObject:
   m_ObjectHideFlags: 0
@@ -2408,6 +2421,7 @@ GameObject:
   - component: {fileID: 988849150}
   - component: {fileID: 988849149}
   - component: {fileID: 988849148}
+  - component: {fileID: 988849152}
   m_Layer: 0
   m_Name: Wall S
   m_TagString: Untagged
@@ -2502,12 +2516,24 @@ Transform:
   m_GameObject: {fileID: 988849147}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.5, z: -26}
-  m_LocalScale: {x: 52.5, y: 1, z: 0.5}
+  m_LocalPosition: {x: 0, y: 1.25, z: -26}
+  m_LocalScale: {x: 52.5, y: 2.5, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &988849152
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 988849147}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21635f21362cabf4ca69c1fbfe301eab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Obstacle
 --- !u!1 &993503433
 GameObject:
   m_ObjectHideFlags: 0
@@ -2582,6 +2608,7 @@ GameObject:
   - component: {fileID: 1046804314}
   - component: {fileID: 1046804313}
   - component: {fileID: 1046804312}
+  - component: {fileID: 1046804316}
   m_Layer: 0
   m_Name: Wall E
   m_TagString: Untagged
@@ -2676,12 +2703,24 @@ Transform:
   m_GameObject: {fileID: 1046804311}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 26, y: 0.5, z: 0}
-  m_LocalScale: {x: 0.5, y: 1, z: 52.5}
+  m_LocalPosition: {x: 26, y: 1.25, z: 0}
+  m_LocalScale: {x: 0.5, y: 2.5, z: 52.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1046804316
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1046804311}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21635f21362cabf4ca69c1fbfe301eab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Obstacle
 --- !u!1 &1059935691
 GameObject:
   m_ObjectHideFlags: 0
@@ -3155,6 +3194,7 @@ GameObject:
   - component: {fileID: 1287730347}
   - component: {fileID: 1287730346}
   - component: {fileID: 1287730345}
+  - component: {fileID: 1287730349}
   m_Layer: 0
   m_Name: Wall W
   m_TagString: Untagged
@@ -3249,12 +3289,24 @@ Transform:
   m_GameObject: {fileID: 1287730344}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -26, y: 0.5, z: 0}
-  m_LocalScale: {x: 0.5, y: 1, z: 52.5}
+  m_LocalPosition: {x: -26, y: 1.25, z: 0}
+  m_LocalScale: {x: 0.5, y: 2.5, z: 52.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1287730349
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1287730344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21635f21362cabf4ca69c1fbfe301eab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Obstacle
 --- !u!1 &1295190332
 GameObject:
   m_ObjectHideFlags: 0
