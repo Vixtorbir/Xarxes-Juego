@@ -19,7 +19,7 @@ To play on one PC, open the exe several times and join with `127.0.0.1`. The fir
 
 **Controls:** WASD / arrows to move, the mouse to aim, left click / F to shoot towards the crosshair, Enter to chat, F1 for the network overlay. The camera follows your player.
 
-**Rules:** crates, barrels, fences, rocks and trees stop players and bullets: use them as cover. Each player has 3 health. The last hit gives the shooter a point and sends the target back to its spawn. Green pickups give 1 health back. The first to 3 points wins the round, and a new round starts 4 s later. The host's **End game** closes the game for everybody, a client's **Leave** only for that player.
+**Rules:** crates, barrels and rocks stop players and bullets: use them as cover. Each player has 3 health. The last hit gives the shooter a point and sends the target back to its spawn. Pink pickups give 1 health back. The first to 3 points wins the round, and a new round starts 4 s later. The host's **End game** closes the game for everybody, a client's **Leave** only for that player.
 
 **Command line options:**
 
@@ -49,14 +49,14 @@ Open the repository folder with Unity 6000.3.16f1, or import `ProjectDeliverable
 | `S_Create` / `S_Join` | Lobby and chat over TCP, host and client |
 | `S_Game` | The game over UDP |
 
-The lobby object (`LobbyServer` / `LobbyClient`) stays alive with `DontDestroyOnLoad`, so the game uses the same sockets. The materials use our shader `XJO/SimpleLit` (a color and an optional texture, with a fixed light), so the game looks the same in URP and Built-in.
+The lobby object (`LobbyServer` / `LobbyClient`) stays alive with `DontDestroyOnLoad`, so the game uses the same sockets. The materials use our own shaders, so the game looks the same in URP and Built-in: `XJO/SimpleLit` (a color and an optional texture, lit by a warm sun and the sky) and `XJO/BlobShadow` (a soft dark spot on the floor under every player, piece of cover and tree). The two textures in `Assets/XJO/Textures` (the ground and the shadow) are ours.
 
 The models of the map and the gun are from Kenney's [Survival Kit](https://kenney.nl/assets/survival-kit) and [Blaster Kit](https://kenney.nl/assets/blaster-kit), in `Assets/XJO/Models/Kenney`. They are CC0 (public domain), and each folder keeps its `License.txt`.
 
 ## The map
 
-- **50 x 50 units** (`Movement.ArenaSize` 25), with walls 2.5 units high around it. The walls and `Movement.Move` keep the players inside.
-- **The cover is the `Arena` prefab** (`Assets/XJO/Prefabs/Map`), placed in `S_Game`: 81 crates, barrels, fences, metal walls, rocks, trees and logs, plus some grass. The same quarter is repeated 4 times, turned 90 degrees each time, so every spawn has the same cover. Each piece is a prefab of `Prefabs/Map` and can be moved by hand.
+- **50 x 50 units** (`Movement.ArenaSize` 25), fenced with a wooden palisade. The palisade, the invisible walls under it (2.5 units high) and `Movement.Move` keep the players inside.
+- **The cover is the `Arena` prefab** (`Assets/XJO/Prefabs/Map`), placed in `S_Game`. It is kept simple: 33 pieces, small groups of wooden crates with a barrel, and rocks, with a big rock in the centre. Outside the fence there is a darker grass and a forest, so the edge never shows an empty background. The same quarter is repeated 4 times, turned 90 degrees each time, so every spawn has the same cover. Each piece is a prefab of `Prefabs/Map` and can be moved by hand.
 - **8 spawn points** (the corners and the middle of each side, facing the centre) and **16 pickup points**, with up to 4 pickups at once. In a game of 2, the players start in opposite corners.
 - **The camera follows your player** from above and a little behind.
 - **Cover in the movement.** Each piece has a `BoxCollider` and an `Obstacle`. At the start, `Movement.SetObstacles` keeps all the boxes, sorted by position, so the list is the same on every PC. `Movement.Move` moves the player (a circle of radius 0.5) one axis at a time and pushes it out of any box, so it stops at a wall and slides along it. No physics.
@@ -217,7 +217,7 @@ With 100 ms latency, 30 ms jitter and 10 % loss, turning one technique off:
 - A small correction at the end of a round, and a one-tick step when the host corrects your player.
 - An event that arrives while a client is still loading the game scene is lost (a flash, a kill message or a chat line). Health and points are always right.
 - Your own bullet appears a round trip late, because the host creates it. The gun flash shows the shot at once.
-- The cover is flat: seen from above every piece is a box, so a low crate stops a bullet like a wall, and a tree only blocks with its trunk.
+- The cover is flat: seen from above every piece is a box, so a barrel stops a bullet like a big rock.
 - The test bots do not walk around the cover and only shoot at players closer than 6 units. The results of [Tests with a bad network](#tests-with-a-bad-network) were measured on the first arena (18 x 18, no cover). On the new map (a host and two bots, 40 s, 100 ms latency, 30 ms jitter, 10 % loss) there was still no correction and your player reacted in 17 ms, but the wrong-speed frames rose to about 12 %, probably because a bot that walks into the cover stops or slides, and the test counts that as a wrong speed.
 - The whole world is sent every tick, even objects that did not change.
 - Nobody can join a game that has started.
@@ -233,7 +233,7 @@ With 100 ms latency, 30 ms jitter and 10 % loss, turning one technique off:
 - A real 20 ticks per second (before, the timer lost the leftover time).
 - Test mode with bots.
 - Aim with the mouse, with a crosshair, and the facing of the others interpolated.
-- A 50 x 50 map with cover from the Kenney kits, higher walls, 8 spawns, 16 pickup points and a camera that follows your player.
+- A 50 x 50 map with cover from the Kenney kits, a wooden palisade, a forest around it, soft shadows and a warmer light, 8 spawns, 16 pickup points and a camera that follows your player.
 - Cover in `Movement.Move` on every PC, and bullets that stop at the cover.
 - A gun for the players instead of the nose, which flashes when you shoot.
 - New files: `DeliveryNotificationManager`, `ReliableChannel`, `PlayerInput`, `Interpolation`, `Movement`, `PredictedPlayer`, `NetworkGameTest`, `Obstacle`, the prefabs of `Prefabs/Map` (with `Arena`) and the models of `Models/Kenney`. `TransformDTO` is gone.
