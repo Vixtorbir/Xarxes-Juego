@@ -21,8 +21,8 @@ public class NetPlayer : NetObject
 
     Material m_normalMaterial;
     float m_flashUntil;
-    Renderer m_nose;
-    Material m_noseMaterial;
+    Renderer[] m_gun;
+    Material m_gunMaterial;
     float m_shotFlashUntil;
 
     public override void Write(BinaryWriter writer)
@@ -58,19 +58,19 @@ public class NetPlayer : NetObject
         }
         if (m_shotFlashUntil > 0f && Time.time >= m_shotFlashUntil)
         {
-            m_nose.sharedMaterial = m_noseMaterial;
+            foreach (Renderer part in m_gun) part.sharedMaterial = m_gunMaterial;
             m_shotFlashUntil = 0f;
         }
     }
 
     public void ShowShot()
     {
-        if (m_nose == null)
+        if (m_gun == null)
         {
-            m_nose = transform.Find("Nose").GetComponent<Renderer>();
-            m_noseMaterial = m_nose.sharedMaterial;
+            m_gun = transform.Find("Gun").GetComponentsInChildren<Renderer>();
+            m_gunMaterial = m_gun[0].sharedMaterial;
         }
-        m_nose.sharedMaterial = flashMaterial;
+        foreach (Renderer part in m_gun) part.sharedMaterial = flashMaterial;
         m_shotFlashUntil = Time.time + ShotFlashTime;
     }
 

@@ -4,6 +4,7 @@ using UnityEngine;
 public class NetBullet : NetObject
 {
     const float CorrectionDistance = 1f;
+    public const float Radius = 0.15f;
 
     public int ownerId;
     public Vector3 direction;
@@ -12,6 +13,7 @@ public class NetBullet : NetObject
     public float rewind;                            // host only, how many ticks in the past its shooter saw the others
 
     bool m_placed;
+    bool m_stopped;
 
     public override void Write(BinaryWriter writer)
     {
@@ -34,6 +36,15 @@ public class NetBullet : NetObject
 
     void Update()
     {
+        if (m_stopped) return;
+
         transform.position += direction * speed * Time.deltaTime;
+        if (Movement.Blocked(transform.position, Radius))
+        {
+            m_stopped = true;                       // hit cover, hidden until the host destroys it
+            GetComponent<Renderer>().enabled = false;
+        }
     }
+
+    public bool Stopped { get { return m_stopped; } }
 }

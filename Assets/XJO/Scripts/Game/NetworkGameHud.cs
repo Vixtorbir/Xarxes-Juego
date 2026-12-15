@@ -9,6 +9,9 @@ public partial class NetworkGame
     const float RefAspect = 16f / 9f;
     const float RefFov = 60f;
 
+    const float CameraSmoothing = 10f;
+    static readonly Vector3 CameraOffset = new Vector3(0f, 16f, -13f);    // above and behind your player
+
     const int MaxChatLines = 6;
     const int MaxChatLength = 80;
     const float ChatLineTime = 8f;
@@ -56,6 +59,25 @@ public partial class NetworkGame
             m_chatInput = GUI.TextField(new Rect(10, Screen.height - ChatBottom + 2, 420, ChatLineHeight), m_chatInput, MaxChatLength);
             GUI.FocusControl("Chat");
         }
+
+        if (e.type == EventType.Repaint) DrawCrosshair(e.mousePosition);
+    }
+
+    void DrawCrosshair(Vector2 p)
+    {
+        DrawCross(p, 4f, 11f, 3f, Color.black);     // a dark outline, seen on the light floor
+        DrawCross(p, 2f, 9f, 4f, Color.white);
+        GUI.color = Color.white;
+    }
+
+    void DrawCross(Vector2 p, float thickness, float length, float gap, Color color)
+    {
+        GUI.color = color;
+        float half = thickness * 0.5f;
+        GUI.DrawTexture(new Rect(p.x - gap - length, p.y - half, length, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(p.x + gap, p.y - half, length, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(p.x - half, p.y - gap - length, thickness, length), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(p.x - half, p.y + gap, thickness, length), Texture2D.whiteTexture);
     }
 
     void SendChat()
@@ -80,8 +102,20 @@ public partial class NetworkGame
         healthBars[id].gameObject.SetActive(show);
     }
 
+    void FollowCamera()
+    {
+        if (!m_players.ContainsKey(m_localId)) return;
+
+        Transform cam = Camera.main.transform;
+        Vector3 target = m_players[m_localId].transform.position + CameraOffset;
+        if (Vector3.Distance(cam.position, target) > 15f) cam.position = target;     // the start or a respawn
+        else cam.position = Vector3.Lerp(cam.position, target, CameraSmoothing * Time.deltaTime);
+        cam.rotation = Quaternion.LookRotation(-CameraOffset);
+    }
+
     void LateUpdate()
     {
+        FollowCamera();
         foreach (int id in m_players.Keys)
         {
             NetPlayer player = m_players[id];

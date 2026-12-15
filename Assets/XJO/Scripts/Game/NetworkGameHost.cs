@@ -49,7 +49,7 @@ public partial class NetworkGame
     {
         m_tick++;
         ApplyInputs();
-        foreach (NetPlayer player in m_players.Values) player.history.Add(m_tick, player.networkPosition);
+        foreach (NetPlayer player in m_players.Values) player.history.Add(m_tick, player.networkPosition, player.networkRotation);
         foreach (ClientProxy client in m_server.Clients)
         {
             if (client.replication == null) continue;
@@ -161,7 +161,8 @@ public partial class NetworkGame
             NetBullet bullet = m_bullets[i];
             bullet.timeLeft -= Time.deltaTime;
 
-            NetPlayer target = HitPlayer(bullet);
+            bool blocked = bullet.Stopped || Movement.Blocked(bullet.transform.position, NetBullet.Radius);
+            NetPlayer target = blocked ? null : HitPlayer(bullet);
             if (target != null)
             {
                 CountShot(bullet.ownerId, true);
@@ -170,7 +171,7 @@ public partial class NetworkGame
 
             Vector3 p = bullet.transform.position;
             bool outside = Mathf.Abs(p.x) > Movement.ArenaSize + 1f || Mathf.Abs(p.z) > Movement.ArenaSize + 1f;
-            if (target != null || outside || bullet.timeLeft <= 0f) Despawn(bullet);
+            if (target != null || blocked || outside || bullet.timeLeft <= 0f) Despawn(bullet);
         }
     }
 

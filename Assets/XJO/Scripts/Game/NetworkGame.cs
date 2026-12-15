@@ -71,6 +71,7 @@ public partial class NetworkGame : MonoBehaviour
     {
         m_server = FindAnyObjectByType<LobbyServer>();
         m_client = FindAnyObjectByType<LobbyClient>();
+        Movement.SetObstacles(FindObjectsByType<Obstacle>(FindObjectsSortMode.None));
 
         if (m_server != null)
         {
@@ -97,6 +98,12 @@ public partial class NetworkGame : MonoBehaviour
         UpdateHud();
         SetUpDebugOverlay();
         ReadTestOptions();
+        Cursor.visible = false;                     // the crosshair takes its place
+    }
+
+    void OnDestroy()
+    {
+        Cursor.visible = true;
     }
 
     void SetUpDebugOverlay()
@@ -212,6 +219,7 @@ public partial class NetworkGame : MonoBehaviour
         {
             me = m_players[m_localId];
             CheckRespawn(me);
+            if (!m_bot) Aim(me);
             if (m_state != null && m_state.winnerId < 0) TryShoot(me);
         }
         m_clock.Update(Time.deltaTime);
@@ -275,7 +283,23 @@ public partial class NetworkGame : MonoBehaviour
     void DrawRemotePlayer(NetPlayer player)
     {
         player.transform.position = player.history.At(m_clock.ShownTick);
-        player.transform.rotation = Quaternion.Slerp(player.transform.rotation, Quaternion.Euler(0f, player.networkRotation, 0f), smoothing * Time.deltaTime);
+        player.transform.rotation = Quaternion.Euler(0f, player.history.RotationAt(m_clock.ShownTick), 0f);
+    }
+
+    void Aim(NetPlayer me)
+    {
+        Mouse mouse = Mouse.current;
+        Camera cam = Camera.main;
+        if (mouse == null || cam == null || m_chatOpen) return;
+
+        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        Plane ground = new Plane(Vector3.up, me.transform.position);     // the height of the player
+        float distance;
+        if (!ground.Raycast(ray, out distance)) return;
+
+        Vector3 direction = ray.GetPoint(distance) - me.transform.position;
+        direction.y = 0f;
+        if (direction.sqrMagnitude > 0.01f) m_rotationY = Quaternion.LookRotation(direction).eulerAngles.y;
     }
 
     PlayerInput ReadInput()
@@ -295,7 +319,7 @@ public partial class NetworkGame : MonoBehaviour
         if (direction != Vector3.zero)
         {
             direction.Normalize();
-            m_rotationY = Quaternion.LookRotation(direction).eulerAngles.y;
+            if (m_bot) m_rotationY = Quaternion.LookRotation(direction).eulerAngles.y;     // the others aim with the mouse
         }
 
         PlayerInput input = new PlayerInput();
@@ -358,7 +382,7 @@ public partial class NetworkGame : MonoBehaviour
 
         NetPlayer player = (NetPlayer)obj;
         if (player.isLocal) m_predicted.Reconcile(player.networkPosition, player.lastInput, reconciliation);
-        else player.history.Add(m_replicationClient.LastTick, player.networkPosition);
+        else player.history.Add(m_replicationClient.LastTick, player.networkPosition, player.networkRotation);
     }
 
     public void OnGameEvent(byte[] message)
